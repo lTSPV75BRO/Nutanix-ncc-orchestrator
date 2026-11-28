@@ -588,7 +588,11 @@ if [ "$REQUIRE_CLEAN" = 1 ] && [ -n "$GIT_DIRTY" ]; then
   die "worktree is dirty; commit or stash, or omit --require-clean"
 fi
 
-LDFLAGS="-w -s -X main.Version=${VERSION}${GIT_DIRTY} -X main.GitRevision=${GIT_REVISION} -X main.BuildDate=${BUILD_DATE} -X main.Stream=${STREAM} -X main.GoVersion=${GO_VER}"
+# -w drops the DWARF debug info; the symbol table stays (no -s). Stripped Go
+# programs are tagged "obfuscated" by malware scanners and flagged by their
+# machine-learning engines (Microsoft Defender Wacatac!ml); the symbols cost
+# about 8% in size.
+LDFLAGS="-w -X main.Version=${VERSION}${GIT_DIRTY} -X main.GitRevision=${GIT_REVISION} -X main.BuildDate=${BUILD_DATE} -X main.Stream=${STREAM} -X main.GoVersion=${GO_VER}"
 if [ -n "${NCC_RELEASE_PUBKEY:-}" ]; then
   LDFLAGS="${LDFLAGS} -X main.releaseSigningPublicKeyB64=${NCC_RELEASE_PUBKEY}"
 fi
@@ -676,7 +680,7 @@ fi
 if [ "$UPDATE_DEPS" = 1 ]; then
   update_deps
   GO_VER="$(go version | awk '{print $3}')"
-  LDFLAGS="-w -s -X main.Version=${VERSION}${GIT_DIRTY} -X main.GitRevision=${GIT_REVISION} -X main.BuildDate=${BUILD_DATE} -X main.Stream=${STREAM} -X main.GoVersion=${GO_VER}"
+  LDFLAGS="-w -X main.Version=${VERSION}${GIT_DIRTY} -X main.GitRevision=${GIT_REVISION} -X main.BuildDate=${BUILD_DATE} -X main.Stream=${STREAM} -X main.GoVersion=${GO_VER}"
   if [ -n "${NCC_RELEASE_PUBKEY:-}" ]; then
     LDFLAGS="${LDFLAGS} -X main.releaseSigningPublicKeyB64=${NCC_RELEASE_PUBKEY}"
   fi

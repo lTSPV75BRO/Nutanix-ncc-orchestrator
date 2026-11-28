@@ -99,7 +99,7 @@ go build -o ncc-mcp-server ./cmd/ncc-mcp-server
 Optional release-style build metadata for `ncc-orchestrator`:
 
 ```bash
-go build -ldflags "-w -s \
+go build -ldflags "-w \
   -X main.BuildDate=$(date -u '+%Y-%m-%dT%H:%M:%SZ') \
   -X main.Stream=Release \
   -X main.GoVersion=$(go version | cut -d ' ' -f 3)" \

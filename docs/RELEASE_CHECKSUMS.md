@@ -316,7 +316,7 @@ Example step to build multiple binaries and a checksum file in GitHub Actions:
         [[ $goos == windows && $goarch == arm64 ]] && continue
         out="dist/ncc-orchestrator-${goos}-${goarch}"
         [[ $goos == windows ]] && out="${out}.exe"
-        GOOS=$goos GOARCH=$goarch go build -ldflags "-w -s -X main.Version=${VERSION} ..." -o "$out" .
+        GOOS=$goos GOARCH=$goarch go build -ldflags "-w -X main.Version=${VERSION} ..." -o "$out" .
       done
     done
 
