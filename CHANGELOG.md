@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Ubuntu systemd schedules show as installed without cron.** Automatic
   schedule detection now continues to check systemd timers when `crontab` is
   unavailable, instead of reporting an installed timer as missing.
+- **Scheduler outcome reflects the latest run.** An older failure in the
+  scheduler log no longer overrides a newer successful run in the dashboard.
 
 ### Changed
 

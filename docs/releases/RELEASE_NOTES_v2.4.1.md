@@ -7,3 +7,9 @@
 The dashboard now recognizes an installed systemd schedule on hosts where the
 optional `cron` package is not installed. This fixes a false **Not installed**
 state for working systemd timers on minimal Ubuntu installations.
+
+## Scheduler outcome
+
+The schedule page now displays the newest terminal result from its log. A past
+cluster failure no longer leaves the outcome marked **Failed** after a later
+successful scheduled run.

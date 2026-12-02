@@ -161,13 +161,18 @@ func parseScheduleHealthFromLog(path string) map[string]string {
 			out["last_run"] = line
 		}
 		lower := strings.ToLower(line)
-		if out["last_success"] == "" && (strings.Contains(lower, "completed") || strings.Contains(lower, "success") || strings.Contains(lower, "report generated")) {
+		// The newest terminal message determines the outcome. Looking for the
+		// newest success and error independently lets an older cluster failure
+		// override a later successful scheduled run.
+		if out["last_success"] != "" || out["last_error"] != "" {
+			continue
+		}
+		if strings.Contains(lower, "error") || strings.Contains(lower, "failed") || strings.Contains(lower, "panic") {
+			out["last_error"] = line
+		} else if strings.Contains(lower, "completed") || strings.Contains(lower, "success") || strings.Contains(lower, "report generated") {
 			out["last_success"] = line
 		}
-		if out["last_error"] == "" && (strings.Contains(lower, "error") || strings.Contains(lower, "failed") || strings.Contains(lower, "panic")) {
-			out["last_error"] = line
-		}
-		if out["last_success"] != "" && out["last_error"] != "" && out["last_run"] != "" {
+		if (out["last_success"] != "" || out["last_error"] != "") && out["last_run"] != "" {
 			break
 		}
 	}
