@@ -167,7 +167,10 @@ Run 'ncc-orchestrator --help' for a full list of options.
 				Dur("retryMaxDelay", cfg.RetryMaxDelay).
 				Msg("starting NCC orchestrator")
 
-			skipPreflight, _ := cmd.Flags().GetBool("skip-preflight-check")
+			// viper, not cmd.Flags(): the flag, or the config's
+			// runner.execution.skip-preflight-check. Runs the API
+			// server starts on Kubernetes rely on it (only the CronJob passes the flag).
+			skipPreflight := skipPreflightRequested()
 			if !skipPreflight {
 				preflightCfgPath := strings.TrimSpace(viper.GetString("config"))
 				report := buildPreflightReport(preflightCfgPath)

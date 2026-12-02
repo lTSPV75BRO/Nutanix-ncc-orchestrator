@@ -520,6 +520,11 @@ const VIEW_OPTIONS: Array<{ value: FindingsView; label: string; icon: ReactNode;
   { value: "list", label: "List", icon: <BarsOutlined />, hint: "Each finding as a short sentence, easiest to scan" },
 ];
 const VIEW_KEYS = new Set<string>(VIEW_OPTIONS.map((v) => v.value));
+/** On a phone: one card per finding, or By check. */
+const PHONE_VIEW_OPTIONS: Array<{ value: FindingsView; label: string; icon: ReactNode; hint: string }> = [
+  { value: "list", label: "Findings", icon: <BarsOutlined />, hint: "One card per finding" },
+  { value: "grouped", label: "By check", icon: <AppstoreOutlined />, hint: "One row per check, with the clusters it fails on" },
+];
 
 const SEVERITY_RANK: Record<Severity, number> = { FAIL: 5, WARN: 4, ERR: 3, INFO: 2, UNKNOWN: 1 };
 
@@ -852,7 +857,7 @@ export function ClusterTable({
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useLocalStorageState("dashboard.alerts.rowsPerPage", 100);
   const [density, setDensity] = useLocalStorageState<Density>("dashboard.alerts.density", "comfortable");
-  const [expanded, setExpanded] = useLocalStorageState("dashboard.alerts.expanded", false);
+  const [expandedPref, setExpanded] = useLocalStorageState("dashboard.alerts.expanded", false);
   const [handling, setHandling] = useLocalStorageState<HandlingFilter>("dashboard.alerts.handling", "all");
   const [legacyNeeds, setLegacyNeeds] = useLocalStorageState("dashboard.alerts.needsAttention", false);
   const [drawerRow, setDrawerRow] = useState<RowRecord | null>(null);
@@ -863,9 +868,15 @@ export function ClusterTable({
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
   const screens = Grid.useBreakpoint();
+  // Phones get cards instead of the wide table, and the page scrolls instead
+  // of a box inside it. (md is undefined before the first measure: desktop.)
+  const phone = screens.md === false;
+  const expanded = expandedPref && !phone;
   // NCC rows can be marked unless alert handling is off (no onDisposition).
   const canHandle = alertSource !== "PC" && Boolean(onDisposition);
   const activeView: FindingsView = alertSource === "PC" || !VIEW_KEYS.has(view) ? "table" : view;
+  /** On a phone every view but By check shows one card per finding. */
+  const cardsView = phone && activeView !== "grouped";
 
   // Rows are built once per data change; typing in search only re-filters
   // them (below). The search text is deferred so the input stays responsive
@@ -1505,7 +1516,7 @@ export function ClusterTable({
   }, [onSummaryChange, totalRows, fail, err, warn, info, unknown]);
 
   return (
-    <Card className={`alerts-card page-card${expanded ? " alerts-card-expanded" : ""}`}>
+    <Card className={`alerts-card page-card${expanded ? " alerts-card-expanded" : ""}${phone ? " alerts-card-phone" : ""}`}>
       <div className="alerts-header">
         <div>
           <Typography.Title level={2} className="tile-title">
@@ -1523,12 +1534,13 @@ export function ClusterTable({
               size="small"
               aria-label="Findings view"
               className="alerts-view-switch"
-              value={activeView}
+              block={phone}
+              value={phone ? (activeView === "grouped" ? "grouped" : "list") : activeView}
               onChange={(v) => setView(v)}
-              options={VIEW_OPTIONS.map((o) => ({
+              options={(phone ? PHONE_VIEW_OPTIONS : VIEW_OPTIONS).map((o) => ({
                 value: o.value,
                 label: (
-                  <Tooltip title={o.hint}>
+                  <Tooltip title={phone ? undefined : o.hint}>
                     <span className="alerts-view-option">
                       {o.icon}
                       <span>{o.label}</span>
@@ -1538,7 +1550,7 @@ export function ClusterTable({
               }))}
             />
           ) : null}
-          {hasCustomWidths && (activeView === "table" || activeView === "focused") ? (
+          {!phone && hasCustomWidths && (activeView === "table" || activeView === "focused") ? (
             <Tooltip title="Put every column back to its default width">
               <Button size="small" icon={<ColumnWidthOutlined />} onClick={resetColumnWidths}>
                 Reset columns
@@ -1546,7 +1558,10 @@ export function ClusterTable({
             </Tooltip>
           ) : null}
           {/* Row density and full page are small tools next to the view
-              switch: icons with a tooltip, so the row reads as one control. */}
+              switch: icons with a tooltip, so the row reads as one control.
+              Neither means anything for the cards on a phone. */}
+          {phone ? null : (
+          <>
           <Tooltip title={density === "compact" ? "Compact rows; switch to comfortable" : "Comfortable rows; switch to compact"}>
             <Button
               size="small"
@@ -1564,6 +1579,8 @@ export function ClusterTable({
               onClick={() => setExpanded(!expanded)}
             />
           </Tooltip>
+          </>
+          )}
         </Space>
       </div>
       {alertSource !== "PC" ? (
@@ -1589,7 +1606,7 @@ export function ClusterTable({
               );
             })}
           </div>
-          <Typography.Text type="secondary" className="alerts-handling-hint">
+          <Typography.Text type="secondary" className={`alerts-handling-hint${handlingCounts.returned > 0 ? " has-returned" : ""}`}>
             {handlingCounts.returned > 0
               ? `${handlingCounts.returned} resolved ${handlingCounts.returned === 1 ? "finding was" : "findings were"} found again`
               : "Resolved findings return here if a later run finds them again"}
@@ -1667,7 +1684,45 @@ export function ClusterTable({
         />
       ) : (
         <>
-          {activeView === "list" ? (
+          {cardsView ? (
+            <ul className="findings-cards" aria-label="Findings">
+              {pagedRows.map((row) => {
+                const sev = severityOf(row);
+                const text = previewDetail(row.detail);
+                const versions = [row.clusterVersion && `AOS ${row.clusterVersion}`, row.nccVersion && `NCC ${row.nccVersion}`].filter(Boolean).join(" · ");
+                return (
+                  <li
+                    key={row.key}
+                    className={`findings-card sev-${sev.toLowerCase()}${isSelected(row.key) ? " is-selected" : ""}`}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("a, button, .ant-checkbox-wrapper")) return;
+                      openDetails(row);
+                    }}
+                  >
+                    <div className="findings-card-top">
+                      {canHandle ? (
+                        <Checkbox
+                          checked={isSelected(row.key)}
+                          onChange={(e) => setSelected([row.key], e.target.checked)}
+                          aria-label={`Select ${row.alert} on ${row.clusterName}`}
+                        />
+                      ) : null}
+                      <StatusBadge tone={toneFor(sev)}>{severityLabel(sev)}</StatusBadge>
+                      {alertSource === "PC" ? (row.status !== "—" ? <Tag bordered={false}>{row.status}</Tag> : null) : statusFor(row)}
+                      <span className="findings-card-kb">{kbLink(row)}</span>
+                    </div>
+                    {findingButton(row, "findings-card-name")}
+                    <div className="findings-card-where">
+                      <ClusterNameLine row={row} url={clusterPrismURL(row.cluster, clusterNameMap)} />
+                      {versions ? <span className="findings-card-versions">{versions}</span> : null}
+                      {flagsFor(row)}
+                    </div>
+                    {text !== "—" ? <div className="findings-card-detail">{text}</div> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : activeView === "list" ? (
             <div className="alerts-table-host alerts-view-host" ref={hostRef}>
               <ul className="findings-list" aria-label="Findings">
                 {pagedRows.map((row) => {
@@ -1859,7 +1914,8 @@ export function ClusterTable({
             current={currentPage}
             pageSize={pageSize}
             total={pagerTotal}
-            showSizeChanger
+            simple={phone}
+            showSizeChanger={!phone}
             pageSizeOptions={[50, 100, 200, 500]}
             showTotal={(total, range) =>
               `${range[0].toLocaleString()}–${range[1].toLocaleString()} of ${total.toLocaleString()}${activeView === "grouped" ? (total === 1 ? " check" : " checks") : ""}`
@@ -1894,17 +1950,18 @@ export function ClusterTable({
           ) : null
         }
         onClose={() => setDrawerRow(null)}
-        size={drawerRow?.source === "PC" ? 840 : 720}
+        size={phone ? "100%" : drawerRow?.source === "PC" ? 840 : 720}
         extra={
           drawerRow ? (
             <Space size={8} wrap>
               <Button
                 icon={copyState === "copied" ? <CheckOutlined /> : <CopyOutlined />}
+                aria-label={copyState === "copied" ? "Copied" : drawerRow.source === "PC" ? "Copy alert" : "Copy detail"}
                 onClick={() =>
                   copyDetail(drawerRow.source === "PC" ? pcCopyText(drawerRow) : drawerRow.detail || "")
                 }
               >
-                {copyState === "copied" ? "Copied" : drawerRow.source === "PC" ? "Copy alert" : "Copy detail"}
+                {phone ? null : copyState === "copied" ? "Copied" : drawerRow.source === "PC" ? "Copy alert" : "Copy detail"}
               </Button>
             </Space>
           ) : null

@@ -7338,3 +7338,244 @@ a.findings-group-chip:focus-visible {
     max-width: 100%;
   }
 }
+
+/* Findings on a phone: the page scrolls (no box inside it), and each finding
+   is a card with its severity, status, full check name, cluster and detail.
+   Tapping a card opens the same details drawer as a table row. */
+.findings-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.findings-card {
+  --sev: var(--sev-unknown);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--anim-fast, 150ms);
+}
+
+/* The severity as a thin edge, like the table's. */
+.findings-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--sev);
+}
+
+.findings-card.sev-fail { --sev: var(--sev-fail); }
+.findings-card.sev-warn { --sev: var(--sev-warn); }
+.findings-card.sev-err { --sev: var(--sev-err); }
+.findings-card.sev-info { --sev: var(--sev-info); }
+
+.findings-card:active {
+  background: var(--ui-surface-hover);
+}
+
+.findings-card.is-selected {
+  border-color: color-mix(in srgb, var(--link-color) 45%, var(--ui-border));
+  background: color-mix(in srgb, var(--link-color) 8%, var(--ui-surface));
+}
+
+.findings-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.findings-card-kb {
+  margin-left: auto;
+}
+
+.findings-card-name {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--ui-text-md);
+  line-height: 1.35;
+}
+
+.findings-card-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: var(--ui-text-sm);
+}
+
+.findings-card-versions {
+  color: var(--ui-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.findings-card-detail {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-text-secondary);
+}
+
+@media (max-width: 767px) {
+  /* Grow with the findings instead of filling what is left of the screen. */
+  .dashboard-page {
+    min-height: 0;
+  }
+
+  .dashboard-page > .alerts-card.ant-card,
+  .dashboard-page > .alerts-card > .ant-card-body {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .alerts-card-phone .alerts-table-host,
+  .alerts-card-phone .alerts-view-host {
+    flex: none;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .alerts-card-phone .alerts-header {
+    align-items: center;
+    gap: 12px;
+  }
+
+  .alerts-card-phone .alerts-summary-pills {
+    width: 100%;
+  }
+
+  .alerts-card-phone .alerts-view-switch {
+    width: 100%;
+  }
+
+  .alerts-card-phone .alerts-view-switch .ant-segmented-item {
+    flex: 1;
+  }
+
+  /* Two options fit with their names. */
+  .alerts-card-phone .alerts-view-option > span:not(.anticon) {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .alerts-card-phone .alerts-view-option {
+    justify-content: center;
+    width: 100%;
+  }
+
+  /* Handling filters: one row to swipe instead of three wrapped lines. */
+  .alerts-card-phone .alerts-handling-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -4px;
+    padding: 2px 4px;
+    scrollbar-width: none;
+  }
+
+  .alerts-card-phone .alerts-handling-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .alerts-card-phone .alerts-handling-chip {
+    flex-shrink: 0;
+    min-height: 32px;
+  }
+
+  .alerts-card-phone .alerts-handling-hint:not(.has-returned) {
+    display: none;
+  }
+
+  /* Bulk actions stay in reach while scrolling the cards. */
+  .alerts-card-phone .alerts-bulk-bar {
+    position: sticky;
+    top: 64px; /* under the 56px top bar */
+    z-index: 3;
+    padding: 8px 12px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-surface);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  }
+
+  .alerts-card-phone .alerts-pagination {
+    justify-content: center;
+  }
+
+  .alerts-card-phone .alerts-summary-pills > *:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* By check: severity, count and controls on one line, the full check
+     name under them (the cluster chips and KB are in the open rows). */
+  .alerts-card-phone .findings-group-head {
+    grid-template-columns: 20px auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tog sev . count"
+      "tog name name name";
+    row-gap: 6px;
+    column-gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .alerts-card-phone .findings-group-head.has-select {
+    grid-template-columns: 20px 16px auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tog sel sev . count"
+      "tog name name name name";
+  }
+
+  .alerts-card-phone .findings-group-toggle { grid-area: tog; }
+  .alerts-card-phone .findings-group-head > .ant-checkbox-wrapper { grid-area: sel; }
+  .alerts-card-phone .findings-group-head > .ui-badge { grid-area: sev; }
+  .alerts-card-phone .findings-group-main { grid-area: name; }
+  .alerts-card-phone .findings-group-count { grid-area: count; }
+
+  .alerts-card-phone .findings-group-detail {
+    display: none;
+  }
+
+  .alerts-card-phone .findings-group-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .alerts-card-phone .findings-group-rows li {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    padding-inline: 12px;
+  }
+
+  .alerts-card-phone .findings-group-rows li.has-select {
+    grid-template-columns: 16px 16px minmax(0, 1fr) auto;
+  }
+
+  .alerts-card-phone .findings-group-rows .alerts-status {
+    display: none;
+  }
+}

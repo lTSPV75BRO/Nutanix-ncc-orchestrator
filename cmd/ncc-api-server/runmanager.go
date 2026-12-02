@@ -339,17 +339,7 @@ func (s *apiServer) launchRun(rec *runRecord) {
 	// last canonical result for its clusters.
 	seedBaseline(canonicalOut, perRunFiltered)
 
-	args := []string{"--config", rec.cfgPath}
-	if !extraArgsHaveFlag(rec.extraArgs, "output-dir-filtered") {
-		args = append(args, "--output-dir-filtered", perRunFiltered)
-	}
-	if !extraArgsHaveFlag(rec.extraArgs, "output-dir-logs") {
-		args = append(args, "--output-dir-logs", perRunLogs)
-	}
-	if len(rec.clusters) > 0 {
-		args = append(args, "--clusters", strings.Join(rec.clusters, ","))
-	}
-	args = append(args, rec.extraArgs...)
+	args := s.runArgs(rec, perRunFiltered, perRunLogs)
 
 	ctx, cancel := context.WithTimeout(context.Background(), s.runTimeout)
 	cmd := s.makeOrchestratorCommand(ctx, args...)
@@ -413,6 +403,29 @@ func (s *apiServer) launchRun(rec *runRecord) {
 			s.failRunAfterPanic(rec)
 		}
 	}()
+}
+
+// runArgs is the orchestrator command line for rec, writing to its own
+// per-run output and log folders.
+func (s *apiServer) runArgs(rec *runRecord, perRunFiltered, perRunLogs string) []string {
+	args := []string{"--config", rec.cfgPath}
+	if !extraArgsHaveFlag(rec.extraArgs, "output-dir-filtered") {
+		args = append(args, "--output-dir-filtered", perRunFiltered)
+	}
+	if !extraArgsHaveFlag(rec.extraArgs, "output-dir-logs") {
+		args = append(args, "--output-dir-logs", perRunLogs)
+	}
+	// Kubernetes: run like the runner CronJob, which passes
+	// --skip-preflight-check. Its preflight fails in a pod (no secrets
+	// provider in the config, the password comes from the Secret), and the
+	// config on the volume is seeded once, so an older one may not say to skip.
+	if s.capabilities.Kubernetes && !extraArgsHaveFlag(rec.extraArgs, "skip-preflight-check") {
+		args = append(args, "--skip-preflight-check")
+	}
+	if len(rec.clusters) > 0 {
+		args = append(args, "--clusters", strings.Join(rec.clusters, ","))
+	}
+	return append(args, rec.extraArgs...)
 }
 
 // mergeRunOutput merges rec's per-cluster artifacts into the canonical

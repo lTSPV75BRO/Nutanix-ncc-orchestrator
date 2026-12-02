@@ -77,3 +77,19 @@ The `doctor` checks (disk, certificates, backups, runs, clock, supervisor) now
 run every 6 hours by default outside Kubernetes, report only, so their
 failures reach the same alerts. Set `NCC_SELF_HEAL_INTERVAL=0` to turn this
 off, or `NCC_DEPENDENCY_CHECK_INTERVAL=0` for the provider checks.
+
+## Run now on Kubernetes
+
+Starting a run from the web UI (Trigger, or Runs → New run) on Kubernetes
+failed with exit code 2. The API server started the orchestrator without the
+`--skip-preflight-check` flag the runner CronJob uses, and the preflight check
+fails inside a pod. On Kubernetes the API server now passes the flag, and the
+runner also honors `runner.execution.skip-preflight-check` in the config file.
+
+## Findings on a phone
+
+On screens narrower than 768 px the Findings page lists each finding as a
+card with its severity, handling state, KB article, check, cluster and the
+start of the detail, instead of a table wider than the screen. The page
+scrolls as a whole, the bulk-action bar stays in reach, and a finding's
+details open full width. Desktop is unchanged.

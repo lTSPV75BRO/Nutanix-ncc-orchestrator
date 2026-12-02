@@ -714,3 +714,10 @@ func bindConfig() (Config, error) {
 
 	return cfg, nil
 }
+
+// skipPreflightRequested reports whether the run skips the preflight check:
+// the --skip-preflight-check flag, or skip-preflight-check (flat or
+// runner.execution.) in the config file or NCC_SKIP_PREFLIGHT_CHECK.
+func skipPreflightRequested() bool {
+	return viper.GetBool("skip-preflight-check")
+}

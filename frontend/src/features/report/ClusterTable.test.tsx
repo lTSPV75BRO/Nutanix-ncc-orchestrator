@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ClusterTable } from "./ClusterTable";
 
 // The alert drawer loads lifecycle history through React Query, and cluster
@@ -15,6 +15,34 @@ function render(ui: ReactNode) {
     </MemoryRouter>,
   );
 }
+
+// antd picks the phone layout from matchMedia breakpoints. The shared jsdom
+// stub matches nothing (every breakpoint off, i.e. a phone), so these tests
+// answer min-width/max-width queries against a chosen viewport width.
+let viewportWidth = 1280;
+const realMatchMedia = window.matchMedia;
+function widthMatchMedia(query: string): MediaQueryList {
+  const min = /min-width:\s*(\d+)px/.exec(query);
+  const max = /max-width:\s*(\d+(?:\.\d+)?)px/.exec(query);
+  const matches = (!min || viewportWidth >= Number(min[1])) && (!max || viewportWidth <= Number(max[1]));
+  return {
+    media: query,
+    matches,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  };
+}
+beforeEach(() => {
+  viewportWidth = 1280;
+  window.matchMedia = widthMatchMedia;
+});
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+});
 
 const baseProps = {
   checksSnapshot: [],
@@ -384,5 +412,40 @@ describe("ClusterTable views and columns", () => {
     );
     expect(screen.queryByRole("radiogroup", { name: "Findings view" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Open details for PC finding/ })).toBeInTheDocument();
+  });
+});
+
+describe("ClusterTable on a phone", () => {
+  beforeEach(() => {
+    viewportWidth = 375;
+  });
+  afterEach(() => {
+    cleanup();
+    try {
+      window.localStorage?.clear();
+    } catch {
+      // jsdom in this environment does not always provide localStorage
+    }
+  });
+
+  it("lists findings as cards instead of the wide table", () => {
+    const { container } = render(
+      <ClusterTable
+        {...baseProps}
+        aggRows={[
+          { cluster: "ncc-a", check: "disk_usage_check", severity: "FAIL", detail: "Disk 91% full" },
+          { cluster: "ncc-b", check: "ntp_check", severity: "WARN", detail: "Clock drift 3s" },
+        ]}
+        alertSource="NCC"
+      />,
+    );
+    const cards = container.querySelectorAll(".findings-card");
+    expect(cards).toHaveLength(2);
+    expect(container.querySelector(".ant-table")).toBeNull();
+    expect(within(cards[0] as HTMLElement).getByText("disk_usage_check")).toBeInTheDocument();
+    expect(within(cards[0] as HTMLElement).getByText("Disk 91% full")).toBeInTheDocument();
+    // Phones get two views: the cards and the by-check grouping.
+    expect(screen.getByText("By check")).toBeInTheDocument();
+    expect(screen.queryByText("Table")).not.toBeInTheDocument();
   });
 });

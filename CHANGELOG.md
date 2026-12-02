@@ -47,6 +47,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`latest_version`, `update_available`, `checked_at`) without asking GitHub,
   so the page and the banner agree before anyone presses Check for updates.
 
+- **Run now works on Kubernetes.** A run started from the web UI or the API
+  exited with code 2: the API server runs the orchestrator without the
+  CronJob's `--skip-preflight-check`, and the preflight check fails in a pod.
+  On Kubernetes the API server now passes the flag itself, and the runner
+  honors `runner.execution.skip-preflight-check` from the config file (it only
+  read the command-line flag).
+- **Findings on a phone.** The findings table needed about 1,060 px and was
+  clipped to a short scrolling box on a phone. Below 768 px each finding is a
+  card (severity, handling, KB, check, cluster with AOS and NCC, the start of
+  the detail), the page scrolls as a whole, the bulk-action bar stays under the
+  top bar while scrolling, the pager is compact and the details panel opens
+  full width. Phones offer two views, Findings and By check. Desktop is
+  unchanged.
+
 ### Added
 
 - **Alerts when a sign-in provider is down.** The API server checks AD/LDAP,
