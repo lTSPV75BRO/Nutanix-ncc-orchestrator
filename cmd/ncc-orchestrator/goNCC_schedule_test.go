@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
@@ -107,6 +108,18 @@ func TestRemoveScheduleLine(t *testing.T) {
 	_, removed = removeScheduleLine(content, "does-not-exist")
 	if removed {
 		t.Fatal("expected removed=false for missing marker")
+	}
+}
+
+func TestListCronSchedulesWithoutCrontab(t *testing.T) {
+	old := readCurrentCrontab
+	readCurrentCrontab = func() ([]byte, error) {
+		return nil, &exec.Error{Name: "crontab", Err: exec.ErrNotFound}
+	}
+	t.Cleanup(func() { readCurrentCrontab = old })
+
+	if err := listCronSchedules("ncc-orchestrator"); err != nil {
+		t.Fatalf("missing crontab should be treated as no cron schedule: %v", err)
 	}
 }
 

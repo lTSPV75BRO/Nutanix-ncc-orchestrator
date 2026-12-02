@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ubuntu systemd schedules show as installed without cron.** Automatic
+  schedule detection now continues to check systemd timers when `crontab` is
+  unavailable, instead of reporting an installed timer as missing.
+
 ### Changed
 
 - **Release binaries keep their symbol table.** Builds use `-w` instead of
