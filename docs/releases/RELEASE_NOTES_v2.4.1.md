@@ -18,3 +18,10 @@ successful scheduled run.
 
 The dashboard now reads up to 4 MiB of runner logs. Large structured NCC
 entries no longer reduce the visible history to roughly 20 lines.
+
+## Prism Central discovery
+
+Cluster discovery now reads credentials from the canonical
+`runner.credentials` configuration section. This fixes empty-password errors
+when discovering Prism Central clusters from Cluster Groups or other API
+discovery flows.

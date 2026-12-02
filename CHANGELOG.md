@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Runner logs include useful history.** The runner-log endpoint now returns
   up to 4 MiB instead of a 64 KiB tail, so large structured entries no longer
   leave the dashboard showing only a few lines.
+- **Prism Central discovery uses canonical credentials.** Cluster Groups and
+  other API discovery flows now honor `runner.credentials.username` and
+  `runner.credentials.password` from schema-version 1 configuration files.
 
 ### Changed
 
