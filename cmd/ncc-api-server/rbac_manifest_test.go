@@ -35,13 +35,17 @@ func manifestDocs(t *testing.T, name string, data []byte) []map[string]interface
 	return docs
 }
 
-// Every plain manifest in k8s/ must parse.
+// Every Kubernetes manifest in k8s/ must parse. config.yaml is an
+// orchestrator configuration example, not a Kubernetes manifest.
 func TestK8sManifestsParse(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "..", "k8s", "*.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no manifests found: %v", err)
 	}
 	for _, f := range files {
+		if filepath.Base(f) == "config.yaml" {
+			continue
+		}
 		data, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
