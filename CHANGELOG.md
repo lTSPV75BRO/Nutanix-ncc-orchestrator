@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   unavailable, instead of reporting an installed timer as missing.
 - **Scheduler outcome reflects the latest run.** An older failure in the
   scheduler log no longer overrides a newer successful run in the dashboard.
+- **Runner logs include useful history.** The runner-log endpoint now returns
+  up to 4 MiB instead of a 64 KiB tail, so large structured entries no longer
+  leave the dashboard showing only a few lines.
 
 ### Changed
 

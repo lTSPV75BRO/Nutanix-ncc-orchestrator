@@ -193,3 +193,18 @@ func TestLoggingSettingsChangesLevel(t *testing.T) {
 		t.Fatalf("bad level accepted: %d", rr.Code)
 	}
 }
+
+func TestLogTailByteLimit(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/logs/runner", nil)
+	if got := logTailByteLimit(req, maxLogTailBytes); got != maxLogTailBytes {
+		t.Fatalf("default limit = %d, want %d", got, maxLogTailBytes)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/logs/runner?bytes=65536", nil)
+	if got := logTailByteLimit(req, maxLogTailBytes); got != 65536 {
+		t.Fatalf("requested limit = %d, want 65536", got)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/logs/runner?bytes=99999999", nil)
+	if got := logTailByteLimit(req, 256<<10); got != 256<<10 {
+		t.Fatalf("out-of-range limit = %d, want fallback", got)
+	}
+}
