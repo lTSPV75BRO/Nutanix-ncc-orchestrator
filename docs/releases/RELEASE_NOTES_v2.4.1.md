@@ -2,6 +2,13 @@
 
 **Status:** Unreleased.
 
+## Cluster-group SSO membership
+
+The Cluster groups page now makes clear that identity-provider groups from
+OIDC and SAML, as well as Active Directory groups, can restrict non-admin
+users. Enter OIDC/SAML group claim values directly; Active Directory search
+continues to be available.
+
 ## Scheduler detection on Ubuntu
 
 The dashboard now recognizes an installed systemd schedule on hosts where the

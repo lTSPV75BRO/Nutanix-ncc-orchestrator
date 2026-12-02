@@ -298,7 +298,7 @@ export function ClusterGroupsCard() {
           )}
           {g.ad_groups && g.ad_groups.length > 0 && (
             <span>
-              <Typography.Text type="secondary">AD groups: </Typography.Text>
+              <Typography.Text type="secondary">Identity-provider groups: </Typography.Text>
               {g.ad_groups.map((u) => (
                 <Tag key={u} color="geekblue">
                   {u}
@@ -356,11 +356,12 @@ export function ClusterGroupsCard() {
       }
     >
       <Typography.Paragraph type="secondary">
-        Segregate clusters into groups and grant access to local accounts, Active Directory groups, and individual
-        Active Directory users (live AD search as you type). You can also add a whole Prism Central — every cluster
-        it manages is folded into the group automatically. Non-admin users only see, trigger, and act on clusters
-        in the groups they belong to; a cluster may belong to multiple groups. Administrators always have access to
-        every cluster, and clusters that are not in any group remain admin-only.
+        Segregate clusters into groups and grant access to local accounts, identity-provider groups (Active
+        Directory, OIDC, or SAML), and individual Active Directory users. Search Active Directory as you type, or
+        enter an OIDC/SAML group claim manually. You can also add a whole Prism Central — every cluster it manages is
+        folded into the group automatically. Non-admin users only see, trigger, and act on clusters in the groups they
+        belong to; a cluster may belong to multiple groups. Administrators always have access to every cluster, and
+        clusters that are not in any group remain admin-only.
       </Typography.Paragraph>
       <Table
         rowKey="name"
@@ -429,10 +430,10 @@ export function ClusterGroupsCard() {
           </Form.Item>
           <Form.Item
             name="ad_groups"
-            label="AD groups (optional)"
-            extra="Search Active Directory as you type, or paste a group CN / full DN. All members of the group get access."
+            label="Identity-provider groups (optional)"
+            extra="Search Active Directory as you type, or enter an AD group CN/DN or the exact OIDC/SAML group claim. All group members get access."
           >
-            <DirectorySearchSelect kind="group" placeholder="Search AD groups (type to search)…" />
+            <DirectorySearchSelect kind="group" placeholder="Search AD groups or enter an OIDC/SAML group…" />
           </Form.Item>
           <Form.Item
             name="ad_users"

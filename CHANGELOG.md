@@ -90,6 +90,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Version 2.4.1.** All programs, the web UI, the Helm chart, the Kubernetes
   manifests and the installers are stamped 2.4.1.
+- **Cluster-group SSO membership is clear in the UI.** The Cluster groups page
+  now labels the shared group-membership field as identity-provider groups and
+  explains that OIDC and SAML group claims, as well as Active Directory groups,
+  restrict non-admin users. OIDC/SAML claim values can be entered manually;
+  Active Directory search remains available.
 - **Release binaries keep their symbol table.** Builds use `-w` instead of
   `-w -s`: stripped Go programs are tagged "obfuscated" by malware scanners and
   flagged by machine-learning engines (Microsoft Defender

@@ -683,8 +683,10 @@ groups** (Settings → Access → *Cluster groups*, or
 members, where membership is the union of:
 
 - **local accounts** (by username),
-- **Active Directory groups** (by CN or full DN; matched case-insensitively
-  against the `memberOf` values captured in the user's session at login), and
+- **identity-provider groups**: Active Directory groups (by CN or full DN,
+  matched case-insensitively against the `memberOf` values captured in the
+  user's session at login) and OIDC/SAML groups (by their exact session
+  group-claim value), and
 - **individual Active Directory users** (matched against the caller's canonical
   subject, i.e. their `sAMAccountName`; a UPN's local part is accepted too).
 
@@ -698,11 +700,13 @@ background (≈10 min TTL), so newly-registered clusters become accessible witho
 an admin edit; admins can preview/refresh a PC's clusters via
 `GET /api/v1/settings/pc-clusters?pc=<url>` (admin-only).
 
-When assigning AD principals, the UI offers **live directory type-ahead**: as the
-admin types, it queries `GET /api/v1/settings/ldap/search?q=<term>&type=group|user`
-(admin-only; binds the configured service account) and returns matching groups
-(stored by full DN) and users (stored by `sAMAccountName`). The field still
-accepts manual entry, so it works even when the directory is unreachable.
+When assigning Active Directory principals, the UI offers **live directory
+type-ahead**: as the admin types, it queries
+`GET /api/v1/settings/ldap/search?q=<term>&type=group|user` (admin-only; binds
+the configured service account) and returns matching groups (stored by full DN)
+and users (stored by `sAMAccountName`). Enter an OIDC or SAML group's exact
+claim value manually; the field also accepts manual AD entry when the directory
+is unreachable.
 
 A cluster may belong to multiple groups. The model is:
 

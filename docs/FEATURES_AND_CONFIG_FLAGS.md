@@ -743,11 +743,14 @@ A caller's role can come from a static token or an interactive login:
   hierarchy, admins can segregate clusters into named groups (Settings → Access →
   *Cluster groups*, or `GET/PUT /api/v1/settings/cluster-groups`; a cluster may be
   in several groups). Membership is the union of **local accounts** (by username),
-  **AD groups** (by CN or full DN, matched against the `memberOf` values
-  captured in the session at login), and **individual AD users** (matched on the
-  caller's `sAMAccountName`/UPN local part). The UI assigns AD principals with
-  **live directory type-ahead** (admin-only `GET /api/v1/settings/ldap/search?q=<term>&type=group|user`,
-  a service-account substring search; manual entry still works offline). A group
+  **identity-provider groups** — Active Directory groups (by CN or full DN,
+  matched against the `memberOf` values captured in the session at login) and
+  OIDC/SAML groups (by their exact session group-claim value) — and **individual
+  AD users** (matched on the caller's `sAMAccountName`/UPN local part). The UI
+  assigns AD principals with **live directory type-ahead** (admin-only
+  `GET /api/v1/settings/ldap/search?q=<term>&type=group|user`, a service-account
+  substring search); manually enter OIDC/SAML group claims or use manual entry
+  when AD is unavailable. A group
   may also list **Prism Centrals** — every cluster registered under a listed PC is
   folded into the group automatically (discovered via the orchestrator's
   `discover-clusters` using the active run config's credentials, cached with a

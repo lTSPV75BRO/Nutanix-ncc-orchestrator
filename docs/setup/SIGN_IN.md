@@ -402,7 +402,9 @@ between teams, use **Settings → Access → Cluster groups**:
 1. **Add a group**, name it (for example `Platform`) and pick its clusters.
    You can also add Prism Centrals: every cluster under them joins
    automatically.
-2. Add members: local accounts, AD groups, AD users. OIDC groups also count.
+2. Add members: local accounts, identity-provider groups, or AD users. The
+   identity-provider group field accepts Active Directory groups and the exact
+   OIDC or SAML group claim value.
 
 Someone in one or more groups only sees those groups' clusters. Someone in no
 group still sees everything, and admins always see everything.
