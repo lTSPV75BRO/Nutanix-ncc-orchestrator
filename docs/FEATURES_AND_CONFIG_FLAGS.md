@@ -431,7 +431,7 @@ what, for whom, and why did it fail" without a debugger:
 
 | Process | File | Format | What's in it |
 |---|---|---|---|
-| Runner (`ncc-orchestrator`) | `logs/ncc-runner.log` | JSON (zerolog) | Run start/finish, one line per cluster step (started, results fetched, completed with findings and duration, failed with error class), digest e-mail, notification attempts. Every line carries `run_id`, `run_source`, `environment`, `pid` and `host` when the API server started the run. |
+| Runner (`ncc-orchestrator`) | `logs/ncc-runner.log` | JSON (zerolog) | Run start/finish, one line per cluster step (started, results fetched, completed with findings and duration, failed with error class), digest e-mail, notification attempts. Every line carries `run_id`, `pid` and `host`, and `run_source` and `environment` when known. Runs the API server starts use its id; scheduled (systemd timer, cron, Windows task) and hand-started runs make one, `<UTC time>-<source>-<pid>` (for example `20261202T101500Z-scheduled-4242`), which also names the run in `run-summary.json` and Active Runs. |
 | API server | `logs/ncc-api.log` (Kubernetes: `logs/ncc-api-<hostname>.log`) | JSON (slog) with source file:line | Startup settings; every API request with `request_id`, `user`, auth method, status, duration, bytes and the error message/code on 4xx/5xx (polled reads only at debug); runs accepted, queued, started (pid, command, config), cancelled and finished with the output tail; self-heal, schedules, backups, notification delivery, audit forwarding, user-store reloads and the audit trail; panics with stack. Rotates at 50 MB, 10 compressed backups, 30 days. |
 | API server console | `logs/v2-api.log` | text | Same lines as the API log in readable form, plus anything printed before logging starts. |
 | UI server | `logs/v2-ui.log` | text (`level=… msg=…`) | Failed (4xx/5xx) and slow (>3 s) requests and API writes, with the API's `request_id`; every request at `NCC_LOG_LEVEL=debug`. |
@@ -495,6 +495,28 @@ ncc-orchestrator \
 ### 2.11 Notifications (email/webhook/slack)
 
 Step-by-step setup in the dashboard: [`setup/NOTIFICATIONS.md`](setup/NOTIFICATIONS.md).
+
+**Operational alerts.** With **Run failure** on, the channels also get:
+
+- `backup_failure`: a backup snapshot failed.
+- `selfheal_failure`: the periodic `doctor` checks found a failing check (full
+  disk or inodes, an expiring TLS certificate, stale or unrestorable backups,
+  runs that stopped coming, clock, supervisor). The API server runs them every
+  6 hours by default outside Kubernetes, report only
+  (`--self-heal-interval`, `NCC_SELF_HEAL_INTERVAL`, `0` turns it off;
+  `--self-heal-auto-fix` applies the safe fixes too).
+- `auth_dependency_failure` and `auth_dependency_recovered`: AD/LDAP, the
+  OpenID Connect provider or the SAML IdP stopped answering (after two failed
+  checks in a row) and when it answers again; also the SAML certificate
+  expiring and the clock drifting from the IdP. Checked every 5 minutes
+  (`--dependency-check-interval`, `NCC_DEPENDENCY_CHECK_INTERVAL`, `0` turns
+  it off). While it watches, the API server repairs what it can: it rebuilds
+  the OpenID Connect provider after an outage, fetches the SAML IdP metadata
+  again after an outage and once a day (a rotated IdP certificate is picked
+  up), and starts AD/LDAP logins at the server that answered last.
+
+The dedup window counts each provider on its own, so one outage never hides
+another.
 
 Enable and configure one or more channels:
 

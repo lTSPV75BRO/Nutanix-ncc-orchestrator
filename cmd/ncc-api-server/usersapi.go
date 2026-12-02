@@ -240,6 +240,9 @@ func (s *apiServer) handleSSO(w http.ResponseWriter, r *http.Request) {
 			"managed_by":      ternary(s.samlFromFlags, "flags", "runtime"),
 			"sp_metadata_url": "",
 		}
+		if s.samlFromFlags {
+			data["button_label"] = s.samlFlagLabel
+		}
 		if cfg != nil {
 			data["root_url"] = cfg.RootURL
 			data["entity_id"] = cfg.EntityID
@@ -250,6 +253,7 @@ func (s *apiServer) handleSSO(w http.ResponseWriter, r *http.Request) {
 			data["role_map"] = cfg.RoleMapRaw
 			data["default_role"] = cfg.DefaultRole
 			data["allow_idp_initiated"] = cfg.AllowIDPInit
+			data["button_label"] = cfg.ButtonLabel
 			data["sp_cert_pem"] = cfg.SPCertPEM // public; safe to expose
 			if strings.TrimSpace(cfg.RootURL) != "" {
 				data["sp_metadata_url"] = strings.TrimRight(cfg.RootURL, "/") + "/saml/metadata"
@@ -272,6 +276,7 @@ func (s *apiServer) handleSSO(w http.ResponseWriter, r *http.Request) {
 			RoleMapRaw     string `json:"role_map"`
 			DefaultRole    string `json:"default_role"`
 			AllowIDPInit   bool   `json:"allow_idp_initiated"`
+			ButtonLabel    string `json:"button_label"`
 		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 		if err := dec.Decode(&body); err != nil {
@@ -291,6 +296,7 @@ func (s *apiServer) handleSSO(w http.ResponseWriter, r *http.Request) {
 			RoleMapRaw:     strings.TrimSpace(body.RoleMapRaw),
 			DefaultRole:    strings.TrimSpace(body.DefaultRole),
 			AllowIDPInit:   body.AllowIDPInit,
+			ButtonLabel:    strings.TrimSpace(body.ButtonLabel),
 		}
 		if prev != nil {
 			cfg.SPCertPEM = prev.SPCertPEM

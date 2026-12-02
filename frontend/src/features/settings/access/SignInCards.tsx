@@ -49,6 +49,7 @@ export function SSOCard({ embedded }: { embedded?: boolean }) {
       default_role: cfg.default_role ?? "viewer",
       username_attribute: cfg.username_attribute ?? "",
       allow_idp_initiated: cfg.allow_idp_initiated ?? false,
+      button_label: cfg.button_label ?? "",
     });
   }, [cfg, form]);
 
@@ -65,6 +66,7 @@ export function SSOCard({ embedded }: { embedded?: boolean }) {
         default_role: String(v.default_role ?? "viewer"),
         username_attribute: String(v.username_attribute ?? ""),
         allow_idp_initiated: Boolean(v.allow_idp_initiated),
+        button_label: String(v.button_label ?? ""),
       }),
     onSuccess: () => {
       notify.success("SSO configuration saved.");
@@ -114,6 +116,7 @@ export function SSOCard({ embedded }: { embedded?: boolean }) {
           default_role: cfg?.default_role ?? "viewer",
           username_attribute: cfg?.username_attribute ?? "",
           allow_idp_initiated: cfg?.allow_idp_initiated ?? false,
+          button_label: cfg?.button_label ?? "",
         }}
         onFinish={(v) => saveMut.mutate(v)}
       >
@@ -141,6 +144,13 @@ export function SSOCard({ embedded }: { embedded?: boolean }) {
         </Form.Item>
         <Form.Item name="default_role" label="Default role (no mapping match)">
           <Select options={ROLE_OPTIONS} />
+        </Form.Item>
+        <Form.Item
+          name="button_label"
+          label="Sign-in button name"
+          extra={managedByFlags ? "Set with --saml-button-label." : 'Shown as "Sign in with …" on the sign-in page.'}
+        >
+          <Input placeholder="Okta" maxLength={64} />
         </Form.Item>
         <Form.Item name="username_attribute" label="Username attribute (optional)">
           <Input placeholder="(defaults to NameID / common attrs)" />

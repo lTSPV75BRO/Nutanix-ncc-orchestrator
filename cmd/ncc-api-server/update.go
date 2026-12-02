@@ -43,6 +43,10 @@ type updateJobState struct {
 	errMsg     string
 	target     string
 	backupPath string
+	// requestID is the id of the upgrade handed over to the supervisor or
+	// the update helper (its job in run/v2-upgrade-state.json has the same
+	// id), so the dashboard knows when that job has taken over.
+	requestID  string
 	startedAt  time.Time
 	finishedAt time.Time
 }
@@ -65,6 +69,9 @@ func (j *updateJobState) snapshot() map[string]interface{} {
 	}
 	if j.backupPath != "" {
 		m["backup_path"] = j.backupPath
+	}
+	if j.requestID != "" {
+		m["request_id"] = j.requestID
 	}
 	if !j.startedAt.IsZero() {
 		m["started_at"] = j.startedAt.UTC().Format(time.RFC3339)
@@ -105,6 +112,7 @@ func (j *updateJobState) tryBegin(target string) bool {
 	j.errMsg = ""
 	j.target = target
 	j.backupPath = ""
+	j.requestID = ""
 	j.startedAt = time.Now()
 	j.finishedAt = time.Time{}
 	return true
@@ -174,6 +182,15 @@ func (s *apiServer) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	// poll the UI can call frequently without hitting GitHub on every render.
 	q := r.URL.Query().Get("check")
 	wantCheck := q != "" && q != "0" && q != "false"
+	if !wantCheck {
+		// The last daily lookup (the update banner's), so the page shows a
+		// newer version without a new request to the release server.
+		if res := s.cachedUpdateLookup(); res != nil {
+			data["latest_version"] = strings.TrimPrefix(strings.TrimSpace(res.Latest), "v")
+			data["update_available"] = res.Available
+			data["checked_at"] = res.CheckedAt.UTC().Format(time.RFC3339)
+		}
+	}
 	if busy {
 		data["check_skipped"] = "update in progress"
 	} else if wantCheck && !supported {
@@ -436,6 +453,10 @@ func (s *apiServer) runUpdateJob(req updateApplyRequest, supervised bool, reques
 		if !s.supervisorSupports("upgrade") {
 			handOver = s.startHandStartedUpgrade
 		}
+		updateJob.mu.Lock()
+		updateJob.requestID = stamp
+		updateJob.message = "Backup saved. Handing the update over…"
+		updateJob.mu.Unlock()
 		if err := handOver(upgradeRequest{
 			ID:            stamp,
 			TargetVersion: req.TargetVersion,

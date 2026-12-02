@@ -18,7 +18,7 @@ import (
 // let through (AllowFailures) and that maintenance windows still suppress.
 func isFailureEvent(event string) bool {
 	switch event {
-	case "run_failure", "backup_failure", "selfheal_failure", "policy_violations":
+	case "run_failure", "backup_failure", "selfheal_failure", "policy_violations", "auth_dependency_failure":
 		return true
 	}
 	return false
@@ -96,6 +96,13 @@ func inMaintenance(windows []maintenanceWindow, now time.Time) (bool, string) {
 // It must be called while holding no external lock; it serializes its own
 // throttle bookkeeping.
 func (s *apiServer) notificationSuppressed(st *notificationState, event string, now time.Time) (bool, string) {
+	return s.notificationSuppressedKey(st, event, event, now)
+}
+
+// notificationSuppressedKey is notificationSuppressed with the key the dedup
+// window counts by: the event, or the event and its subject (the identity
+// provider of an auth_dependency_failure), so one outage cannot hide another.
+func (s *apiServer) notificationSuppressedKey(st *notificationState, event, dedupKey string, now time.Time) (bool, string) {
 	// 1) Maintenance windows mute everything.
 	if inMaint, note := inMaintenance(st.Maintenance, now); inMaint {
 		return true, "maintenance: " + note
@@ -113,7 +120,7 @@ func (s *apiServer) notificationSuppressed(st *notificationState, event string, 
 		s.notifLastSent = map[string]time.Time{}
 	}
 	if w := st.Throttle.DedupWindowSec; w > 0 {
-		if last, ok := s.notifLastSent[event]; ok && now.Sub(last) < time.Duration(w)*time.Second {
+		if last, ok := s.notifLastSent[dedupKey]; ok && now.Sub(last) < time.Duration(w)*time.Second {
 			return true, fmt.Sprintf("deduped (within %ds)", w)
 		}
 	}
@@ -123,7 +130,7 @@ func (s *apiServer) notificationSuppressed(st *notificationState, event string, 
 		}
 	}
 	// Allowed: record send times for future throttle decisions.
-	s.notifLastSent[event] = now
+	s.notifLastSent[dedupKey] = now
 	s.notifLastAny = now
 	return false, ""
 }
@@ -132,7 +139,11 @@ func (s *apiServer) notificationSuppressed(st *notificationState, event string, 
 // dispatches it to the configured channels. Callers have already confirmed the
 // per-event toggle (Events.*) and st.Enabled.
 func (s *apiServer) emit(st *notificationState, event, title string, details map[string]interface{}) {
-	if sup, reason := s.notificationSuppressed(st, event, time.Now()); sup {
+	key := event
+	if subject, _ := details["check"].(string); strings.TrimSpace(subject) != "" {
+		key = event + ":" + subject
+	}
+	if sup, reason := s.notificationSuppressedKey(st, event, key, time.Now()); sup {
 		log.Printf("notifications: suppressed %s (%s)", event, reason)
 		return
 	}

@@ -25,3 +25,55 @@ Cluster discovery now reads credentials from the canonical
 `runner.credentials` configuration section. This fixes empty-password errors
 when discovering Prism Central clusters from Cluster Groups or other API
 discovery flows.
+
+## Updates
+
+An update shows as one sequence of steps again: **Back up**, **Download**,
+**Update helper**, **Install** and **Check**. In 2.4.0 the API server's backup
+and the update helper's work were shown as two separate pieces with different
+messages, and the **Update available** offer stayed on screen while the update
+ran.
+
+- The page follows the update through the restart of the services and reloads
+  on the new version.
+- If the update was handed over and nothing reports for two minutes, the page
+  says so and points to `ncc-orchestrator upgrade --status` on the host.
+- Updates & backups shows the newer release found by the daily check, the same
+  one the banner shows, without pressing **Check for updates**.
+- The three programs' versions show as one line when they agree.
+
+## SAML sign-in button name
+
+SAML now has a **Sign-in button name**, like OpenID Connect. Set it under
+Settings → Access → SAML single sign-on (or with `--saml-button-label` when
+SAML is configured by startup flags), and the sign-in page shows **Sign in
+with Okta** instead of **Sign in with SAML**. Left empty, the wording stays as
+before.
+
+## Run IDs in the runner log
+
+Every line of the runner log now names its run. Scheduled runs and runs
+started by hand used to have no `run_id`, so their lines could not be told
+apart from an overlapping run's. They now get an id such as
+`20261202T101500Z-scheduled-4242`, which also names the run in Active Runs
+and History. Cron schedules now mark their runs as scheduled; re-create a
+cron schedule to update an existing entry.
+
+## Alerts for sign-in providers, and more self-healing
+
+With notifications on and **Run failure** selected, you are now told when
+Active Directory / LDAP, the OpenID Connect provider or the SAML identity
+provider stops answering (after two failed checks five minutes apart) and when
+it is back. An expiring SAML certificate and a clock that drifts from the IdP
+alert too. In the meantime the server repairs what it can on its own:
+
+- the OpenID Connect provider is rebuilt after an outage;
+- the SAML IdP metadata is fetched again after an outage and once a day, so a
+  rotated IdP certificate is trusted without anyone re-entering it;
+- AD/LDAP sign-ins start at the server that answered last and skip an
+  unreachable one within 10 seconds.
+
+The `doctor` checks (disk, certificates, backups, runs, clock, supervisor) now
+run every 6 hours by default outside Kubernetes, report only, so their
+failures reach the same alerts. Set `NCC_SELF_HEAL_INTERVAL=0` to turn this
+off, or `NCC_DEPENDENCY_CHECK_INTERVAL=0` for the provider checks.

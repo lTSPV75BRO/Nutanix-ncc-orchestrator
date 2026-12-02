@@ -326,6 +326,9 @@ func runScheduleCommandNow(runCmd string) error {
 }
 
 func buildCronScheduleLine(cronSpec, runCmd, logPath, marker string, withLock bool) string {
+	// Like the systemd timer, tag the run as scheduled: the dashboard labels it
+	// so, and its generated run id says where it came from.
+	runCmd = "NCC_RUN_SOURCE=scheduled " + runCmd
 	if withLock {
 		lockFile := filepath.Join(filepath.Dir(logPath), ".ncc-scheduler.lock")
 		return fmt.Sprintf("%s flock -n %s -c %s >> %s 2>&1 # %s",

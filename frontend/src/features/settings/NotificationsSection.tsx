@@ -383,7 +383,7 @@ export function NotificationsSection() {
             </Typography.Text>
             <ToggleRow
               label="Run failures"
-              help="Also failed backups and failing automatic repairs."
+              help="Also failed backups, failing health checks, and a sign-in provider (AD, OIDC, SAML) that stops answering or recovers."
               checked={Boolean(state.events?.run_failure)}
               disabled={!masterOn}
               onChange={(v) => patchIn("events", { run_failure: v })}

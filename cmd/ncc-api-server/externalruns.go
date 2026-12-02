@@ -26,6 +26,7 @@ import (
 
 type runHeartbeat struct {
 	PID       int      `json:"pid"`
+	RunID     string   `json:"run_id,omitempty"` // 2.4.1+: the id in its log lines and run-summary.json
 	StartedAt string   `json:"started_at"`
 	Clusters  []string `json:"clusters"`
 	Source    string   `json:"source"`
@@ -118,8 +119,12 @@ func (s *apiServer) externalActiveRuns(managedPIDs map[int]bool) []map[string]in
 		if !started.IsZero() {
 			stamp = started.UTC().Format("20060102T150405Z")
 		}
+		id := strings.TrimSpace(hb.RunID)
+		if id == "" {
+			id = source + "-" + stamp
+		}
 		entry := map[string]interface{}{
-			"id":           source + "-" + stamp,
+			"id":           id,
 			"status":       "running",
 			"source":       source,
 			"started_at":   hb.StartedAt,

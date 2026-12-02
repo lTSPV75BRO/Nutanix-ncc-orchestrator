@@ -6,7 +6,7 @@
 
 Run **Nutanix Cluster Check (NCC)** across many clusters in parallel, keep the results in one place, and work through them in a web dashboard.
 
-[![Version](https://img.shields.io/badge/version-2.4.0-7c3aed)](docs/releases/RELEASE_NOTES_v2.4.0.md)
+[![Version](https://img.shields.io/badge/version-2.4.1-7c3aed)](docs/releases/RELEASE_NOTES_v2.4.1.md)
 [![CI](https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/badge/go-1.27.4-00ADD8)](go.mod)
 [![Node](https://img.shields.io/badge/node-26.12.1%2B-5FA04E)](frontend/package.json)
@@ -491,7 +491,7 @@ Results, measurements and what is still open: [`docs/audit/`](docs/audit/README.
 | API and UI architecture | [`docs/API_AND_UI_ARCHITECTURE.md`](docs/API_AND_UI_ARCHITECTURE.md) |
 | Web UI design system and accessibility rules | [`docs/ui/DESIGN_SYSTEM.md`](docs/ui/DESIGN_SYSTEM.md) |
 | Website and live demo (how they are built and deployed) | [Website](https://ltspv75bro.github.io/Nutanix-ncc-orchestrator/), [live demo](https://ltspv75bro.github.io/Nutanix-ncc-orchestrator/demo/), [`site/README.md`](site/README.md) |
-| Release notes and history | [`docs/releases/`](docs/releases) (latest: [v2.4.0](docs/releases/RELEASE_NOTES_v2.4.0.md)), [`CHANGELOG.md`](CHANGELOG.md) |
+| Release notes and history | [`docs/releases/`](docs/releases) (latest: [v2.4.1](docs/releases/RELEASE_NOTES_v2.4.1.md)), [`CHANGELOG.md`](CHANGELOG.md) |
 
 ---
 

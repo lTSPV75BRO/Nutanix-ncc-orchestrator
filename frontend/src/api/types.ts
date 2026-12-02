@@ -47,6 +47,8 @@ export type HealthData = {
   login_enabled?: boolean;
   local_login?: boolean;
   saml_enabled?: boolean;
+  /** Name of the SAML identity provider on its sign-in button. */
+  saml_label?: string;
   /** OpenID Connect sign-in is configured; oidc_label names the provider. */
   oidc_enabled?: boolean;
   oidc_label?: string;
@@ -64,6 +66,7 @@ export type MeData = {
   login_enabled: boolean;
   local_enabled: boolean;
   saml_enabled: boolean;
+  saml_label?: string;
   oidc_enabled?: boolean;
   oidc_label?: string;
   ldap_enabled?: boolean;
@@ -200,6 +203,8 @@ export type UpdateJob = {
   error?: string;
   target_version?: string;
   backup_path?: string;
+  /** The id of the upgrade handed over; the helper's job (UpdateStatus.upgrade) has the same id. */
+  request_id?: string;
   started_at?: string;
   finished_at?: string;
 };
@@ -226,6 +231,8 @@ export type UpdateStatus = {
   /** The latest tag was found, but release assets were unavailable (usually API rate limiting). */
   check_degraded?: boolean;
   check_skipped?: string;
+  /** When latest_version was looked up (a manual check or the daily one). */
+  checked_at?: string;
   /** Settings → Features "Update checks" is off: no release lookup or install. */
   disabled?: boolean;
   raw?: string;
@@ -497,6 +504,8 @@ export type SSOConfig = {
   role_map?: string;
   default_role?: string;
   allow_idp_initiated?: boolean;
+  /** Name on the sign-in button ("Sign in with …"). */
+  button_label?: string;
   sp_cert_pem?: string;
 };
 
@@ -511,6 +520,7 @@ export type SSOConfigInput = {
   role_map?: string;
   default_role?: string;
   allow_idp_initiated?: boolean;
+  button_label?: string;
 };
 
 export type OIDCConfig = {

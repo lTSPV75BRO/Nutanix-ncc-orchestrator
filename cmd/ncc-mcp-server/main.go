@@ -19,7 +19,7 @@ var serverVersion = "3.0.0"
 
 // productVersion is the orchestrator release this MCP binary ships with.
 // Release builds stamp it via -ldflags "-X main.productVersion=<v>".
-var productVersion = "2.4.0"
+var productVersion = "2.4.1"
 
 func boolPtr(b bool) *bool { return &b }
 

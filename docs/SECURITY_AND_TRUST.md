@@ -1181,7 +1181,11 @@ SAML can be configured two ways:
 Either way the server exposes `/saml/metadata` and `/saml/acs`; `/saml/login`
 starts the SP-initiated flow. Map IdP group/role attribute values to local roles
 with the role attribute + role map (e.g. `ncc-admins=admin,ncc-ops=operator`);
-unmatched users fall back to the default role (`viewer`). A SAML user whose
+unmatched users fall back to the default role (`viewer`). **Sign-in button
+name** (`button_label`, or `--saml-button-label` with startup flags) names the
+identity provider on the login page as "Sign in with …", like OIDC's; left
+empty, the button says "Sign in with SAML" (or "single sign-on" when it is the
+only one). A SAML user whose
 name matches a local account is refused (audited as `auth.saml.login` with
 reason `username_conflict`), so an IdP identity can never take over a local
 account's name or the role its personal access tokens re-resolve to.

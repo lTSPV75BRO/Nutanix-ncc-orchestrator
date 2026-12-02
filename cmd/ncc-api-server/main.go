@@ -41,7 +41,7 @@ var (
 
 func init() {
 	if Version == "" {
-		Version = "2.4.0"
+		Version = "2.4.1"
 	}
 	if BuildDate == "" {
 		BuildDate = "unknown"
@@ -160,7 +160,8 @@ type apiServer struct {
 	adminSelfResetEnabled bool
 	users                 *userDB
 	samlEnabled           bool
-	samlFromFlags         bool // SAML came from startup flags (not runtime-editable)
+	samlFromFlags         bool   // SAML came from startup flags (not runtime-editable)
+	samlFlagLabel         string // --saml-button-label
 	samlMu                sync.RWMutex
 	saml                  *samlProvider
 	oidcMu                sync.RWMutex
@@ -225,8 +226,10 @@ type apiServer struct {
 	// diagnostics endpoint and metrics. When selfHealAutoFix is set the loop
 	// passes --fix so safe remediations (path anchoring, missing dirs, secret
 	// perms, config repair) are applied unattended.
-	selfHealInterval   time.Duration
-	selfHealAutoFix    bool
+	selfHealInterval time.Duration
+	selfHealAutoFix  bool
+	// depWatch is the identity provider watch (depwatch.go).
+	depWatch           depWatchState
 	selfHealRunMu      sync.Mutex
 	selfHealMu         sync.RWMutex
 	lastSelfHeal       *selfHealReport
@@ -349,7 +352,8 @@ func main() {
 	flag.DurationVar(&s.runTimeout, "run-timeout", 90*time.Minute, "Max runtime for trigger-run command")
 	flag.IntVar(&s.maxConcurrentRuns, "max-concurrent-runs", defaultMaxConcurrentRuns, "Max orchestrator runs executing at once; extra triggers queue and start as slots free")
 	flag.BoolVar(&s.runAutoRetryDisabled, "disable-run-auto-retry", false, "Disable the single self-heal auto-retry of a failed run (with a safe mitigation) for recoverable failures (rate-limit/timeout/network)")
-	flag.DurationVar(&s.selfHealInterval, "self-heal-interval", 0, "Periodically run the orchestrator doctor self-heal checks on this interval (e.g. 1h; 0 = disabled). Results feed /metrics and the System Health view")
+	flag.DurationVar(&s.selfHealInterval, "self-heal-interval", 0, "Periodically run the orchestrator doctor self-heal checks on this interval (e.g. 1h; 0 = disabled; default 6h outside Kubernetes, report only; env NCC_SELF_HEAL_INTERVAL). Results feed /metrics, the System Health view and failure alerts")
+	flag.DurationVar(&dependencyCheckInterval, "dependency-check-interval", defaultDependencyCheckInterval, "How often to check that AD/LDAP, OpenID Connect and the SAML IdP answer, alerting on outages and recoveries (0 = off; env NCC_DEPENDENCY_CHECK_INTERVAL)")
 	flag.BoolVar(&s.selfHealAutoFix, "self-heal-auto-fix", false, "When --self-heal-interval is set, apply safe remediations each cycle (anchor relative output paths, create missing dirs, tighten secret perms, repair config)")
 	flag.BoolVar(&s.debugExpose, "debug-expose", false, "Expose debug internals in APIs (off by default)")
 	flag.StringVar(&s.tlsCertFile, "tls-cert-file", "", "TLS certificate file for direct HTTPS")
@@ -383,6 +387,7 @@ func main() {
 	flag.StringVar(&samlCfg.RoleAttr, "saml-role-attribute", "Role", "Assertion attribute carrying role/group values")
 	flag.StringVar(&samlCfg.RoleMapRaw, "saml-role-map", "", "Mapping of IdP role/group values to local roles, e.g. 'ncc-admins=admin,ncc-ops=operator'")
 	flag.StringVar(&samlCfg.DefaultRole, "saml-default-role", "viewer", "Role assigned when no SAML role mapping matches")
+	flag.StringVar(&samlCfg.ButtonLabel, "saml-button-label", "", "Name of the identity provider on the SAML sign-in button (\"Sign in with …\"), e.g. 'Okta'")
 	flag.BoolVar(&samlCfg.AllowIDPInit, "saml-allow-idp-initiated", false, "Allow IdP-initiated SAML logins")
 
 	var ldapCfg ldapPersisted
@@ -607,6 +612,7 @@ func main() {
 		s.saml = prov
 		s.samlEnabled = true
 		s.samlFromFlags = true
+		s.samlFlagLabel = strings.TrimSpace(samlCfg.ButtonLabel)
 		log.Printf("SAML SSO enabled via flags (root=%s)", strings.TrimSpace(samlCfg.RootURL))
 	} else if strings.TrimSpace(samlCfg.RootURL) != "" || strings.TrimSpace(samlCfg.IDPMetadata) != "" {
 		log.Fatal("SAML requires --saml-root-url, --saml-idp-metadata, --saml-cert, and --saml-key together")
@@ -697,7 +703,9 @@ func main() {
 	s.ensureRunManager()
 	s.startedAt = time.Now().UTC()
 	s.auditForwarder = s.startAuditForwarder(context.Background())
+	s.selfHealInterval = defaultSelfHealInterval(s.selfHealInterval, flagWasSet("self-heal-interval"), s.capabilities.Kubernetes)
 	s.startSelfHealLoop(context.Background())
+	s.startDependencyWatch(context.Background(), dependencyCheckIntervalFromEnv(dependencyCheckInterval))
 	s.ensureApplyUpdateWatcher()
 	s.startUpgradeFollowUp()
 	s.startBackupScheduleLoop(context.Background())

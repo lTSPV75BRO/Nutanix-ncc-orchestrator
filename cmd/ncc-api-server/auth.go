@@ -1036,6 +1036,7 @@ func (s *apiServer) handleMe(w http.ResponseWriter, r *http.Request) {
 		"saml_enabled":  s.samlIsEnabled(),
 		"oidc_enabled":  s.oidcIsEnabled(),
 		"oidc_label":    s.oidcLabel(),
+		"saml_label":    s.samlLabel(),
 		"ldap_enabled":  s.ldapIsEnabled(),
 		"auth_mode":     s.authMode,
 	}

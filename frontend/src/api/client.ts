@@ -193,7 +193,7 @@ function csrfHeaders(method: string): Record<string, string> {
 export function uiRequestHeaders(method = "GET"): Record<string, string> {
   return {
     "X-Requested-With": "ncc-ui",
-    "X-NCC-UI-Version": typeof __NCC_UI_VERSION__ === "string" && __NCC_UI_VERSION__ ? __NCC_UI_VERSION__ : "2.4.0",
+    "X-NCC-UI-Version": typeof __NCC_UI_VERSION__ === "string" && __NCC_UI_VERSION__ ? __NCC_UI_VERSION__ : "2.4.1",
     ...csrfHeaders(method.toUpperCase()),
   };
 }

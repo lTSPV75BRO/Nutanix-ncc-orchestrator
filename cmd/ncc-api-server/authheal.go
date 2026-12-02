@@ -42,11 +42,93 @@ type diagResult struct {
 // authDiagnostics runs the live external-auth probes and returns one result per
 // configured provider. Providers that are not enabled report a benign ok.
 func (s *apiServer) authDiagnostics() []diagResult {
-	out := []diagResult{s.diagLDAP(), s.diagSAMLCert()}
+	out := []diagResult{s.diagLDAP(), s.diagOIDC(), s.diagSAMLCert()}
+	if r, ok := s.diagSAMLMetadata(); ok {
+		out = append(out, r)
+	}
 	if r, ok := s.diagSAMLClockSkew(); ok {
 		out = append(out, r)
 	}
 	return out
+}
+
+// dependencyProbeTimeout bounds each reachability probe of an identity
+// provider.
+const dependencyProbeTimeout = 10 * time.Second
+
+// oidcDiscoveryProbe fetches the provider's discovery document. Tests replace it.
+var oidcDiscoveryProbe = func(issuer string) error {
+	_, err := discoverOIDC(issuer, &http.Client{Timeout: dependencyProbeTimeout})
+	return err
+}
+
+// diagOIDC checks that the OpenID Connect provider answers its discovery
+// document, which every sign-in needs.
+func (s *apiServer) diagOIDC() diagResult {
+	res := diagResult{ID: "oidc-discovery", Title: "OpenID Connect provider reachable", Category: "sso"}
+	var cfg *oidcPersisted
+	if s.users != nil {
+		cfg = s.users.getOIDC()
+	}
+	if !cfg.configured() {
+		res.Status = diagOK
+		res.Message = "OpenID Connect not enabled"
+		return res
+	}
+	if err := oidcDiscoveryProbe(cfg.IssuerURL); err != nil {
+		res.Status = diagFail
+		res.Message = "discovery failed: " + redactURLs(err.Error())
+		res.Hint = "Check that this server can reach the issuer URL (DNS, proxy, firewall) and that the provider is up. Sign-in with " + cfg.label() + " fails until this recovers; local and directory accounts still work."
+		return res
+	}
+	res.Status = diagOK
+	res.Message = "discovery document OK"
+	return res
+}
+
+// samlMetadataProbeClient fetches the IdP metadata; like the clock probe it
+// does not follow redirects to other hosts.
+var samlMetadataProbeClient = &http.Client{
+	Timeout:       dependencyProbeTimeout,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// diagSAMLMetadata checks that the SAML IdP's metadata URL answers. Skipped
+// (ok=false) when the metadata was pasted rather than fetched from a URL.
+func (s *apiServer) diagSAMLMetadata() (diagResult, bool) {
+	res := diagResult{ID: "saml-idp-metadata", Title: "SAML identity provider reachable", Category: "sso"}
+	if s.users == nil || s.samlFromFlags {
+		return res, false
+	}
+	sc := s.users.getSAML()
+	if sc == nil || !sc.Enabled || strings.TrimSpace(sc.IDPMetadataURL) == "" {
+		return res, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), dependencyProbeTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSpace(sc.IDPMetadataURL), nil)
+	if err != nil {
+		res.Status = diagFail
+		res.Message = "invalid IdP metadata URL"
+		return res, true
+	}
+	resp, err := samlMetadataProbeClient.Do(req)
+	if err != nil {
+		res.Status = diagFail
+		res.Message = "IdP metadata not reachable: " + redactURLs(err.Error())
+		res.Hint = "Check that this server can reach the IdP (DNS, proxy, firewall). Signed-in sessions continue; new SAML sign-ins may fail until it recovers."
+		return res, true
+	}
+	resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		res.Status = diagFail
+		res.Message = fmt.Sprintf("IdP metadata URL answered HTTP %d", resp.StatusCode)
+		res.Hint = "Check the IdP metadata URL under Settings → Access → SAML."
+		return res, true
+	}
+	res.Status = diagOK
+	res.Message = "IdP metadata OK"
+	return res, true
 }
 
 // diagLDAP performs a credential-free connectivity probe: dial the directory,

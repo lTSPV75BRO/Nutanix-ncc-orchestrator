@@ -54,10 +54,11 @@ describe("UpgradeProgress", () => {
     expect(failedStep(JOB)).toBe(2);
   });
 
-  it("explains supervised upgrades before the first one", async () => {
-    vi.spyOn(api, "updateStatus").mockResolvedValue(status());
-    wrap(<UpgradeProgress />);
-    expect(await screen.findByText("Upgrades are checked and can roll back on their own")).toBeInTheDocument();
+  it("shows nothing before the first update", async () => {
+    const get = vi.spyOn(api, "updateStatus").mockResolvedValue(status());
+    const { container } = wrap(<UpgradeProgress />);
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    expect(container.querySelector(".upgrade-flow")).toBeNull();
   });
 
   it("shows a rollback with its reason and steps", async () => {
@@ -83,10 +84,10 @@ describe("UpgradeProgress", () => {
 
   it("follows a job of the update helper", async () => {
     expect(upgradeActive({ ...HELPER, phase: "stopping" })).toBe(true);
-    expect(failedStep({ ...HELPER, phase: "failed", steps: [{ phase: "migrating", at, message: "" }, { phase: "restoring", at, message: "" }] })).toBe(2);
+    expect(failedStep({ ...HELPER, phase: "failed", steps: [{ phase: "migrating", at, message: "" }, { phase: "restoring", at, message: "" }] })).toBe(3);
     vi.spyOn(api, "updateStatus").mockResolvedValue(status({ ...HELPER, phase: "swapping", message: "Installing v2.3.1" }));
     wrap(<UpgradeProgress />);
-    expect(await screen.findByText("Upgrade in progress")).toBeInTheDocument();
+    expect(await screen.findByText("Update in progress")).toBeInTheDocument();
     expect(screen.getByText("Update helper")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Roll back/ })).toBeNull();
   });
