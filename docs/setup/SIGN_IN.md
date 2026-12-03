@@ -385,13 +385,15 @@ go run ./tools/fakesaml \
   -signing-key /var/lib/ncc/fakesaml-signing.key
 ```
 
-The provider's landing page has **Launch NCC login** and test users
-`alice`/`oscar`/`vera`, all with password `password`. This provider is for
-development only; use a trusted certificate or import its self-signed
-certificate into the NCC host and browser trust stores. Persist the signing
-certificate and key in a systemd deployment; otherwise every provider restart
-changes the signing certificate and NCC will reject assertions until its IdP
-metadata is reloaded.
+The provider's landing page has **Launch NCC login** and a test-identity
+matrix. All test users have password `password`: `alice` is in `ncc-admins`
+(admin), `oscar` is in `ncc-ops` (operator), and `vera` is in `staff`
+(viewer). Use `oscar` or `vera` to test cluster-group restrictions; admins are
+unrestricted. This provider is for development only; use a trusted certificate
+or import its self-signed certificate into the NCC host and browser trust
+stores. Persist the signing certificate and key in a systemd deployment;
+otherwise every provider restart changes the signing certificate and NCC will
+reject assertions until its IdP metadata is reloaded.
 
 
 ## Limit people to some clusters

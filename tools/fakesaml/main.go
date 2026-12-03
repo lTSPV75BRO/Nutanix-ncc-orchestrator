@@ -37,20 +37,50 @@ import (
 const certificateSerialBits = 128
 
 var landingPage = template.Must(template.New("landing").Parse(`<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>NCC test SAML</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NCC test SAML provider</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:600px;margin:64px auto;padding:0 20px}
-a,button{display:inline-block;padding:12px 18px;border:1px solid #999;border-radius:8px;text-decoration:none}
-small{color:#666}
-</style></head>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{max-width:780px;margin:48px auto;padding:0 20px;line-height:1.5}
+.notice{border:1px solid #c67b00;background:#fff7e6;color:#663c00;padding:14px 16px;border-radius:8px}
+.launch{display:inline-block;margin:8px 0 18px;padding:12px 18px;background:#1677ff;color:#fff;border-radius:8px;text-decoration:none;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:12px 0 22px}
+th,td{padding:10px;text-align:left;border-bottom:1px solid #bbb}
+th{font-size:.9rem}
+code{white-space:nowrap}
+.muted{color:#666;font-size:.9rem}
+</style>
+</head>
 <body>
 <h1>NCC test SAML provider</h1>
-<p>This is a development-only identity provider.</p>
-<p><a href="{{.LaunchURL}}">Launch NCC login</a></p>
-<p>Test users: <code>alice</code>, <code>oscar</code>, and <code>vera</code>.
-The password for each user is <code>password</code>.</p>
-<p><small><a href="/metadata">View IdP metadata</a></small></p>
+<div class="notice"><strong>Test only.</strong> This provider has known credentials and a self-signed certificate. Do not expose it to an untrusted network or use it for production access.</div>
+
+<h2>Start a sign-in test</h2>
+<ol>
+<li>Open the NCC service-provider initiated login.</li>
+<li>Sign in with one of the test users below.</li>
+<li>Confirm the role and cluster-group scope in NCC.</li>
+</ol>
+<p><a class="launch" href="{{.LaunchURL}}">Launch NCC login</a></p>
+
+<h2>Test identities</h2>
+<table>
+<thead><tr><th>User</th><th>Password</th><th>SAML group</th><th>Expected NCC role</th><th>Suggested check</th></tr></thead>
+<tbody>
+<tr><td><code>alice</code></td><td><code>password</code></td><td><code>ncc-admins</code></td><td>admin</td><td>Full access; admins are not cluster-group restricted.</td></tr>
+<tr><td><code>oscar</code></td><td><code>password</code></td><td><code>ncc-ops</code></td><td>operator</td><td>Use to verify operator cluster-group restrictions.</td></tr>
+<tr><td><code>vera</code></td><td><code>password</code></td><td><code>staff</code></td><td>viewer</td><td>Use to verify viewer cluster-group restrictions.</td></tr>
+</tbody>
+</table>
+
+<p class="muted">NCC must map <code>ncc-admins=admin,ncc-ops=operator</code> with
+the group attribute set to <code>groups</code>. Add <code>ncc-ops</code> or
+<code>staff</code> as identity-provider group members of NCC cluster groups to
+test scoped access.</p>
+<p class="muted"><a href="/metadata">View IdP metadata</a></p>
 </body>
 </html>`))
 

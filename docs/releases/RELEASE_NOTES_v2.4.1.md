@@ -2,6 +2,13 @@
 
 **Status:** Unreleased.
 
+## Fake SAML test page
+
+The test-only fake SAML provider now shows its seeded users, group claims,
+expected NCC roles and suggested cluster-group checks beside the NCC login
+link. It also makes its known-credential and self-signed-certificate warning
+prominent.
+
 ## Cluster-group SSO membership
 
 The Cluster groups page now makes clear that identity-provider groups from

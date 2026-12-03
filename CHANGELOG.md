@@ -88,6 +88,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Fake SAML test page guides role and scope checks.** Its test-only landing
+  page now presents the seeded users, groups, expected NCC roles and suggested
+  cluster-group tests alongside the NCC login link.
 - **Version 2.4.1.** All programs, the web UI, the Helm chart, the Kubernetes
   manifests and the installers are stamped 2.4.1.
 - **Cluster-group SSO membership is clear in the UI.** The Cluster groups page
