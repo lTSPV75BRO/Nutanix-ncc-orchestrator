@@ -1,35 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  Checkbox,
-  Collapse,
-  Modal,
-  Space,
-  Typography,
-} from "antd";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Alert, Button, Card, Checkbox, Collapse, Modal, Space, Typography } from "antd";
 import { CloudDownloadOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { UPGRADE_QUERY_KEY, UpgradeProgress, upgradeActive } from "../../updates/UpgradeProgress";
+import { UPGRADE_QUERY_KEY, UpgradeProgress, useUpdateStatus } from "../../updates/UpgradeProgress";
+import { updateFlow } from "../../updates/updateFlow";
 import { api } from "../../../api/client";
-import type {
-  ComponentsData,
-  UpdateStatus,
-  UpgradePlan,
-} from "../../../api/types";
+import type { ComponentsData, UpgradePlan } from "../../../api/types";
 import { notify, notifyError } from "../../../notify";
 import { IconTitle, KeyValueList, StatusBadge } from "../../../ui";
-
-const UPDATE_PHASE_LABEL: Record<string, string> = {
-  idle: "Idle",
-  backing_up: "Backing up",
-  updating: "Downloading & installing",
-  restarting: "Restarting",
-  supervised: "Handed over",
-  done: "Done",
-  error: "Failed",
-};
+import { formatDateTime } from "../../../utils/datetime";
 
 const ACTION_LABEL: Record<string, string> = {
   replace: "replaced",
@@ -160,115 +139,92 @@ export function UpgradePlanSummary({ onReplaceEdited }: { onReplaceEdited?: (rep
   );
 }
 
-// UpdatesCard lets an admin check for a newer release and apply it in place. The
-// backend takes a pre-update backup, installs the new stack (orchestrator + api
-// + ui + frontend, checksum-verified), then restarts the stack; this card polls
-// the job phase and reconnects the page once the restarted stack is healthy.
+const COMPONENTS_QUERY_KEY = ["updates", "components"] as const;
+const COMPONENT_NAMES = ["orchestrator", "api-server", "ui-server"] as const;
+/** How long "Updated to vX" shows before the page reloads. */
+const RELOAD_DELAY_MS = 3000;
+
+/** The versions of the three programs: one line when they agree. */
+function componentsValue(c: ComponentsData["components"]) {
+  const versions = COMPONENT_NAMES.map((n) => (c[n].status === "ok" ? c[n].version : undefined));
+  if (c.consistent && versions.every((x) => x && x === versions[0])) {
+    return `Orchestrator, API server and UI server on v${versions[0]}`;
+  }
+  return (
+    <Space size={12} wrap>
+      {COMPONENT_NAMES.map((n) =>
+        c[n].status === "ok" ? (
+          <span key={n}>{`${n} v${c[n].version}`}</span>
+        ) : (
+          <span key={n}>
+            {n} <StatusBadge tone="fail">Not found</StatusBadge>
+          </span>
+        ),
+      )}
+    </Space>
+  );
+}
+
+/**
+ * Software updates: the versions, the newer release when there is one, and
+ * the update itself. The card and the progress panel read one status query,
+ * so the backup, the hand-over and the update helper's work show as one
+ * update. When the update finishes on a new version, the page reloads.
+ */
 export function UpdatesCard({ isKubernetes = false }: { isKubernetes?: boolean }) {
-  const [status, setStatus] = useState<UpdateStatus | null>(null);
-  const [components, setComponents] = useState<ComponentsData["components"] | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [applying, setApplying] = useState(false);
-  const [restarting, setRestarting] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const qc = useQueryClient();
-  const upgrade = useQuery({ queryKey: UPGRADE_QUERY_KEY, queryFn: () => api.updateStatus(), retry: false });
-  const supervisorBusy = upgradeActive(upgrade.data?.upgrade);
-  const supervisedUpgrades = (status ?? upgrade.data)?.supervised_upgrades === true;
+  const q = useUpdateStatus();
+  const status = q.data;
+  const flow = updateFlow(status);
+  const active = flow?.active === true;
+  const comps = useQuery({ queryKey: COMPONENTS_QUERY_KEY, queryFn: () => api.components(), retry: false });
+  const components = comps.data?.components;
 
-  const job = status?.job;
-  const phase = job?.phase ?? "idle";
-  const inProgress = job?.in_progress ?? false;
-  const busy = checking || applying || inProgress || restarting || supervisorBusy;
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string>();
+  const [starting, setStarting] = useState(false);
+  const [reloadingTo, setReloadingTo] = useState<string>();
+  // The choice made in the plan of the confirm dialog.
+  const replaceEdited = useRef(false);
 
-  const stopPolling = () => {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-  };
-
-  // Poll the backend health endpoint until the restarted stack answers, then
-  // reload so the app re-bootstraps on the freshly-installed version.
-  const waitForRestartAndReload = async () => {
-    setRestarting(true);
-    const deadline = Date.now() + 180_000;
-    await new Promise((r) => setTimeout(r, 4000));
-    while (Date.now() < deadline) {
-      try {
-        const resp = await fetch("/api/v1/health", { cache: "no-store", credentials: "include" });
-        if (resp.ok) break;
-      } catch {
-        // still down — keep waiting
-      }
-      await new Promise((r) => setTimeout(r, 2000));
-    }
-    window.location.reload();
-  };
-
-  const startPolling = () => {
-    stopPolling();
-    pollRef.current = setInterval(async () => {
-      try {
-        const s = await api.updateStatus();
-        setStatus((prev) => ({ ...(prev ?? {}), ...s }) as UpdateStatus);
-        const p = s.job?.phase;
-        if (p === "supervised") {
-          // It goes on outside this server; UpgradeProgress follows it.
-          stopPolling();
-          setApplying(false);
-          void qc.invalidateQueries({ queryKey: UPGRADE_QUERY_KEY });
-        } else if (p === "restarting") {
-          stopPolling();
-          void waitForRestartAndReload();
-        } else if (p === "done") {
-          stopPolling();
-          setApplying(false);
-          notify.success(s.job?.message ?? "Update complete.");
-        } else if (p === "error") {
-          stopPolling();
-          setApplying(false);
-          notify.error(s.job?.error ?? "Update failed.");
-        }
-      } catch {
-        // A failed status poll while applying almost certainly means the
-        // restart has begun and the api-server is going down — switch to
-        // reconnect mode.
-        stopPolling();
-        void waitForRestartAndReload();
-      }
-    }, 3000);
-  };
-
+  // The version this page was loaded on, and whether an update ran since.
+  const loadedVersion = useRef<string | undefined>(undefined);
+  const sawActive = useRef(false);
   useEffect(() => {
-    let cancelled = false;
-    void Promise.all([api.updateStatus(), api.components()])
-      .then(([s, componentData]) => {
-        if (cancelled) return;
-        setStatus(s);
-        setComponents(componentData.components);
-        if (s.job?.in_progress) {
-          setApplying(true);
-          startPolling();
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-      stopPolling();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!status) return;
+    loadedVersion.current ??= status.current_version;
+    if (active) {
+      sawActive.current = true;
+      return;
+    }
+    if (!sawActive.current) return;
+    sawActive.current = false;
+    void qc.invalidateQueries({ queryKey: COMPONENTS_QUERY_KEY });
+    const now = status.current_version;
+    if (now && loadedVersion.current && now !== loadedVersion.current) setReloadingTo(now);
+  }, [status, active, qc]);
+  useEffect(() => {
+    if (!reloadingTo) return;
+    const t = setTimeout(() => window.location.reload(), RELOAD_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [reloadingTo]);
+
+  const supervisedUpgrades = status?.supervised_upgrades === true;
+  const supported = status?.supported !== false;
+  const checksOff = status?.disabled === true;
+  const latest = status?.latest_version;
+  const updateAvailable = status?.update_available === true && Boolean(latest);
+  const lookupError = checkError ?? status?.check_error;
+  const busy = active || starting || Boolean(reloadingTo);
 
   const handleCheck = async () => {
     setChecking(true);
     try {
-      const [s, componentData] = await Promise.all([api.checkUpdate(), api.components()]);
-      setStatus(s);
-      setComponents(componentData.components);
-      if (!componentData.components.consistent) {
-        notify.warning("NCC components are running different versions.");
-      }
+      const s = await api.checkUpdate();
+      qc.setQueryData(UPGRADE_QUERY_KEY, s);
+      setCheckError(s.check_error || undefined);
+      const c = await qc.fetchQuery({ queryKey: COMPONENTS_QUERY_KEY, queryFn: () => api.components(), staleTime: 0 });
+      if (!c.components.consistent) notify.warning("NCC components are running different versions.");
     } catch (e) {
       notifyError(e, "Couldn't check for updates");
     } finally {
@@ -276,61 +232,62 @@ export function UpdatesCard({ isKubernetes = false }: { isKubernetes?: boolean }
     }
   };
 
-  // The choice made in the plan of the confirm dialog.
-  const replaceEdited = useRef(false);
-
   const doApply = async () => {
-    setApplying(true);
+    setStarting(true);
     try {
       const res = await api.applyUpdate(replaceEdited.current ? { replace_edited: true } : undefined);
-      const jobData = (res.data ?? {}) as UpdateStatus["job"];
-      setStatus((prev) => ({ ...(prev ?? {}), job: jobData }) as UpdateStatus);
       notify.info(res.message ?? "Update started.");
-      startPolling();
+      await qc.invalidateQueries({ queryKey: UPGRADE_QUERY_KEY });
     } catch (e) {
-      setApplying(false);
       notifyError(e, "Couldn't start the update");
+    } finally {
+      setStarting(false);
     }
   };
 
   const confirmApply = () => {
     replaceEdited.current = false;
     Modal.confirm({
-      title: "Confirm software update",
+      title: `Update to ${latest ? `v${latest}` : "the latest release"}?`,
       icon: <CloudDownloadOutlined style={{ color: "var(--ui-accent)" }} />,
-      width: 540,
+      width: 560,
       content: (
         <div>
-          <Typography.Paragraph>
-            This installation will be updated to{" "}
-            <b>{status?.latest_version ? `v${status.latest_version}` : "the latest release"}</b>. The
-            server will perform the following steps:
-          </Typography.Paragraph>
-          <ol style={{ marginTop: 0, paddingLeft: 20 }}>
+          <ol style={{ marginTop: 0, paddingLeft: 20 }} aria-label="Update steps">
             <li>
-              create a <b>pre-update backup</b> of configuration and the current software version
-              (saved under <Typography.Text code>backups/</Typography.Text> in the installation
-              directory), so you can roll the update back later,
-            </li>
-            <li>
-              install the new orchestrator, API, UI, and frontend components (checksum-verified),
-              then
+              <b>Back up</b> the configuration and this version (under <Typography.Text code>backups/</Typography.Text>), so the
+              update can be undone.
             </li>
             {supervisedUpgrades ? (
-              <li>
-                <b>restart the services</b> and check that they come back healthy on the new version. If they do
-                not, the previous version is <b>put back automatically</b>.
-              </li>
+              <>
+                <li>
+                  <b>Download</b> the release and check its signature and checksums.
+                </li>
+                <li>
+                  <b>Install the new update helper</b> and test it before it changes anything.
+                </li>
+                <li>
+                  <b>Install</b> the programs, the web UI and the service definitions, and restart the services.
+                </li>
+                <li>
+                  <b>Check</b> that they come back healthy on the new version. If they do not, the previous version is put back
+                  automatically.
+                </li>
+              </>
             ) : (
-              <li>
-                <b>restart the services automatically</b> to activate the new version.
-              </li>
+              <>
+                <li>
+                  <b>Download and install</b> the orchestrator, API, UI and web UI (checksum-verified).
+                </li>
+                <li>
+                  <b>Restart</b> the services to load the new version.
+                </li>
+              </>
             )}
           </ol>
           {supervisedUpgrades ? <UpgradePlanSummary onReplaceEdited={(on) => (replaceEdited.current = on)} /> : null}
-          <Typography.Paragraph style={{ marginBottom: 0 }}>
-            This page will reconnect automatically once the restarted stack is healthy. You may be
-            prompted to sign in again.
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            This page follows the update and reloads on the new version. You may need to sign in again.
           </Typography.Paragraph>
         </div>
       ),
@@ -340,148 +297,111 @@ export function UpdatesCard({ isKubernetes = false }: { isKubernetes?: boolean }
     });
   };
 
-  const supported = status?.supported !== false;
-  const updateAvailable = status?.update_available === true;
-  const checksOff = status?.disabled === true;
+  // What the card says about updates: exactly one of these.
+  let notice: ReactNode = null;
+  if (isKubernetes) {
+    notice = (
+      <Alert
+        type="info"
+        showIcon
+        title="Update with Helm or Kustomize"
+        description="On Kubernetes, change the image tags and let the Deployments roll out. Updating in place is turned off."
+      />
+    );
+  } else if (checksOff) {
+    notice = (
+      <Alert
+        type="info"
+        showIcon
+        title="Update checks are turned off"
+        description="Nothing is looked up or installed from the release server. An administrator can turn it on under Settings → Features."
+      />
+    );
+  } else if (!supported) {
+    notice = (
+      <Alert
+        type="info"
+        showIcon
+        title="In-app updates are not available in this build: there is no ncc-orchestrator binary to replace. Update from the release package instead."
+      />
+    );
+  } else if (reloadingTo) {
+    notice = <Alert type="success" showIcon title={`Updated to v${reloadingTo}`} description="Reloading the page on the new version…" />;
+  } else if (active || starting) {
+    notice = null; // The progress panel below shows it.
+  } else if (lookupError) {
+    notice = <Alert type="warning" showIcon title="Couldn't check for updates" description={lookupError} />;
+  } else if (updateAvailable) {
+    notice = (
+      <Alert
+        type="warning"
+        showIcon
+        title={`Update available: v${latest}`}
+        description={supervisedUpgrades ? "Backed up first, and put back on its own if the new version is not healthy" : "Backed up first, then installed and restarted"}
+        action={
+          <Button type="primary" icon={<CloudDownloadOutlined />} onClick={confirmApply}>
+            Back up and update
+          </Button>
+        }
+      />
+    );
+  } else if (status?.update_available === false && latest) {
+    notice = <Alert type="success" showIcon title="You're on the latest release" />;
+  }
 
   return (
     <Card
       className="page-card"
       title={<IconTitle icon={<CloudDownloadOutlined />}>Software updates</IconTitle>}
       extra={
-        <Button
-          icon={<ReloadOutlined />}
-          onClick={handleCheck}
-          loading={checking}
-          disabled={isKubernetes || checksOff || (busy && !checking)}
-        >
+        <Button icon={<ReloadOutlined />} onClick={handleCheck} loading={checking} disabled={isKubernetes || checksOff || !supported || (busy && !checking)}>
           Check for updates
         </Button>
       }
     >
-      {checksOff ? (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 12 }}
-          title="Update checks are turned off"
-          description="Nothing is looked up or installed from the release server. An administrator can turn it on under Settings → Features."
-        />
-      ) : null}
-      {isKubernetes ? (
-        <Alert
-          type="info"
-          showIcon
-          title="Update with Helm or Kustomize"
-          description="On Kubernetes, change the image tags and let the Deployments roll out. Updating in place is turned off."
-        />
-      ) : null}
-      <Typography.Paragraph type="secondary">
-        An update backs up first, checks the release checksums, installs every component together and
-        restarts the services.
-      </Typography.Paragraph>
-
       <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+        <Typography.Text type="secondary">
+          {supervisedUpgrades
+            ? "An update backs up first, then the update helper installs the release, restarts the services and checks them. If they are not healthy, it puts the previous version back."
+            : "An update backs up first, checks the release checksums, installs every component together and restarts the services."}
+        </Typography.Text>
         <KeyValueList
           items={[
             { label: "Installed", value: status?.current_version ? `v${status.current_version}` : "Unknown" },
-            ...(status?.latest_version
+            ...(latest
               ? [
                   {
                     label: "Latest",
-                    value: updateAvailable ? (
-                      <StatusBadge tone="warn">{`v${status.latest_version} available`}</StatusBadge>
-                    ) : (
-                      `v${status.latest_version}`
+                    value: (
+                      <Space size={8} wrap>
+                        {updateAvailable ? <StatusBadge tone="warn">{`v${latest} available`}</StatusBadge> : `v${latest}`}
+                        {status?.checked_at ? (
+                          <Typography.Text type="secondary">{`checked ${formatDateTime(status.checked_at)}`}</Typography.Text>
+                        ) : null}
+                      </Space>
                     ),
                   },
                 ]
               : []),
-            ...(components
-              ? (["orchestrator", "api-server", "ui-server"] as const).map((name) => {
-                  const component = components[name];
-                  return {
-                    label: name,
-                    value:
-                      component.status === "ok" ? (
-                        `v${component.version}`
-                      ) : (
-                        <StatusBadge tone="fail">Not found</StatusBadge>
-                      ),
-                  };
-                })
-              : []),
+            ...(components ? [{ label: "Components", value: componentsValue(components) }] : []),
           ]}
         />
-        {components ? (
-          <>
-            {!components.consistent ? (
-              <Alert
-                type="warning"
-                showIcon
-                title="Installed components are out of sync"
-                description={
-                  [
-                    components.message,
-                    isKubernetes
-                      ? "Roll out matching image tags with Helm or Kustomize. Run now is blocked while the runner is on a different minor version."
-                      : "The orchestrator, API server and UI server must run the same version. Apply the update to bring them in line.",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")
-                }
-              />
-            ) : null}
-          </>
-        ) : null}
-
-        {!supported && !checksOff ? (
-          <Alert
-            type="info"
-            showIcon
-            title="In-app updates are not available in this build: there is no ncc-orchestrator binary to replace. Update from the release package instead."
-          />
-        ) : null}
-
-        {supported && !inProgress && !restarting && status?.check_error ? (
-          <Alert type="warning" showIcon title="Couldn't check for updates" description={status.check_error} />
-        ) : null}
-
-        {supported && !inProgress && !restarting && status?.update_available === false ? (
-          <Alert type="success" showIcon title="You're on the latest release." />
-        ) : null}
-
-        {!isKubernetes && supported && !inProgress && !restarting && !status?.check_error && updateAvailable ? (
+        {components && !components.consistent ? (
           <Alert
             type="warning"
             showIcon
-            title={`Update available: v${status?.latest_version}`}
-            description="Back up and update installs it and restarts the services"
-            action={
-              <Button type="primary" icon={<CloudDownloadOutlined />} onClick={confirmApply}>
-                Back up and update
-              </Button>
-            }
+            title="Installed components are out of sync"
+            description={[
+              components.message,
+              isKubernetes
+                ? "Roll out matching image tags with Helm or Kustomize. Run now is blocked while the runner is on a different minor version."
+                : "The orchestrator, API server and UI server must run the same version. Apply the update to bring them in line.",
+            ]
+              .filter(Boolean)
+              .join(" ")}
           />
         ) : null}
-
-        {(inProgress || restarting) ? (
-          <Alert
-            type="info"
-            showIcon
-            title={`Update in progress — ${UPDATE_PHASE_LABEL[restarting ? "restarting" : phase] ?? phase}`}
-            description={
-              restarting
-                ? "The services are restarting. This page reconnects on its own."
-                : (job?.message ?? "Processing…")
-            }
-          />
-        ) : null}
-
-        {!inProgress && !restarting && phase === "error" && job?.error ? (
-          <Alert type="error" showIcon title="The last update failed" description={job.error} />
-        ) : null}
-
+        {notice}
         {!isKubernetes ? <UpgradeProgress /> : null}
       </Space>
     </Card>

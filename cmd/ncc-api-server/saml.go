@@ -32,6 +32,7 @@ type samlConfig struct {
 	RoleMapRaw    string
 	DefaultRole   string
 	AllowIDPInit  bool
+	ButtonLabel   string // sign-in button name; not part of the provider
 	clientTimeout time.Duration
 }
 
@@ -56,6 +57,9 @@ type samlPersisted struct {
 	RoleMapRaw     string `json:"role_map,omitempty"`
 	DefaultRole    string `json:"default_role,omitempty"`
 	AllowIDPInit   bool   `json:"allow_idp_initiated,omitempty"`
+	// ButtonLabel names the identity provider on the sign-in button
+	// ("Sign in with …"), like OIDC's.
+	ButtonLabel string `json:"button_label,omitempty"`
 	// SP keypair (PEM). Generated on first enable when empty.
 	SPCertPEM string `json:"sp_cert_pem,omitempty"`
 	SPKeyPEM  string `json:"sp_key_pem,omitempty"`
@@ -314,6 +318,24 @@ func (p *samlProvider) roleFromValues(values []string) Role {
 		return p.defaultRole
 	}
 	return best
+}
+
+// samlLabel is the provider name on the SAML sign-in button, or "" for the
+// default wording.
+func (s *apiServer) samlLabel() string {
+	if !s.samlIsEnabled() {
+		return ""
+	}
+	if s.samlFromFlags {
+		return strings.TrimSpace(s.samlFlagLabel)
+	}
+	if s.users == nil {
+		return ""
+	}
+	if c := s.users.getSAML(); c != nil {
+		return strings.TrimSpace(c.ButtonLabel)
+	}
+	return ""
 }
 
 // currentSAML returns the active SAML provider (or nil) under a read lock.

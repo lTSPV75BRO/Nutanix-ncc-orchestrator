@@ -787,7 +787,9 @@ func (s *apiServer) handleRunnerLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logPath := s.absPath(s.runnerLogPath)
-	content, err := readTailFile(logPath, 64000)
+	// Runner records may include large structured check results. The legacy
+	// 64 KiB tail could therefore contain only about 20 lines.
+	content, err := readTailFile(logPath, logTailByteLimit(r, maxLogTailBytes))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			writeJSON(w, http.StatusOK, envelope{Success: true, Data: map[string]interface{}{

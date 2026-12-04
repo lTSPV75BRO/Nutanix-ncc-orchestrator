@@ -6,7 +6,7 @@
 
 Run **Nutanix Cluster Check (NCC)** across many clusters in parallel, keep the results in one place, and work through them in a web dashboard.
 
-[![Version](https://img.shields.io/badge/version-2.4.0-7c3aed)](docs/releases/RELEASE_NOTES_v2.4.0.md)
+[![Version](https://img.shields.io/badge/version-2.4.1-7c3aed)](docs/releases/RELEASE_NOTES_v2.4.1.md)
 [![CI](https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/badge/go-1.27.4-00ADD8)](go.mod)
 [![Node](https://img.shields.io/badge/node-26.12.1%2B-5FA04E)](frontend/package.json)
@@ -125,7 +125,7 @@ Each binary runs on its own. Use the CLI alone for batch or cron jobs, or the fu
 Each [release](https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator/releases) has a stack archive per platform (`ncc-v2-stack-<os>-<arch>.tar.gz`, `.zip` on Windows). It contains `bin/` (`ncc-orchestrator`, `ncc-api-server`, `ncc-ui-server`), `frontend-dist/`, and `example_config.yaml` **at the top level**, so extract it into its own folder:
 
 ```bash
-VERSION=v2.4.0
+VERSION=v2.4.1
 BASE=https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator/releases/download/$VERSION
 curl -LO $BASE/ncc-v2-stack-linux-amd64.tar.gz
 curl -LO $BASE/checksums.txt
@@ -192,7 +192,7 @@ kubectl apply -k k8s/          # runner CronJob + API + UI + NetworkPolicies
 
 Create `ncc-v2-secrets` first with the Prism password, API token, and a `jwt-secret` (`openssl rand -base64 32`); add `backup-key` and `master-key` if you want encrypted backups and an encrypted user store. The kustomize manifests run 1 API and 2 UI replicas; the [Helm chart](helm/ncc-orchestrator/README.md) runs 2 of each. See [`k8s/README.md`](k8s/README.md) for TLS, backups, and rollback.
 
-Published images (Docker Hub): `prajwalnutant/nutanix-ncc-orchestrator`, `prajwalnutant/ncc-api-server`, and `prajwalnutant/ncc-ui-server`, tagged with the version (for example `:2.4.0`).
+Published images (Docker Hub): `prajwalnutant/nutanix-ncc-orchestrator`, `prajwalnutant/ncc-api-server`, and `prajwalnutant/ncc-ui-server`, tagged with the version (for example `:2.4.1`).
 
 ### Deploy with an AI agent
 
@@ -445,7 +445,9 @@ Raw NCC output goes to `nccfiles/`, runner logs to `logs/ncc-runner.log`, and th
 
 ## Upgrading
 
-**To v2.4.0.** Configure a backup key first: backups are **encrypted by default**, and the in-app updater refuses to run without a server-side key because it takes an encrypted backup before it changes anything. Set `NCC_BACKUP_KEY_FILE` (recommended), `NCC_BACKUP_KEY` or `NCC_BACKUP_PASSPHRASE` on the API server (on Kubernetes add `backup-key` to the credentials Secret), or set `NCC_BACKUP_ENCRYPTION=optional` to keep plaintext backups. Existing acknowledge and resolve marks are imported automatically.
+**To v2.4.1.** Nothing to prepare: use **System → Updates & backups**, `ncc-orchestrator upgrade`, or roll out the 2.4.1 images with Helm or Kustomize. On Kubernetes, **Run now** works again (runs started from the web UI exited with code 2), and a runner pod that was killed no longer stays listed as running. See [`RELEASE_NOTES_v2.4.1.md`](docs/releases/RELEASE_NOTES_v2.4.1.md).
+
+**To v2.4.0** (from 2.3.x). Configure a backup key first: backups are **encrypted by default**, and the in-app updater refuses to run without a server-side key because it takes an encrypted backup before it changes anything. Set `NCC_BACKUP_KEY_FILE` (recommended), `NCC_BACKUP_KEY` or `NCC_BACKUP_PASSPHRASE` on the API server (on Kubernetes add `backup-key` to the credentials Secret), or set `NCC_BACKUP_ENCRYPTION=optional` to keep plaintext backups. Existing acknowledge and resolve marks are imported automatically.
 
 - **Helm:** the chart now passes the full set of path flags (the API pod could not start without them), the runner CronJob runs from `/data`, and the PVC takes `persistence.accessMode`, `persistence.storageClass` and `persistence.size`. With Helm 4, `helm upgrade` can report a server-side-apply conflict after someone edited the CronJob schedule in the UI; pass `--force-conflicts`. See [`helm/ncc-orchestrator/README.md`](helm/ncc-orchestrator/README.md).
 - **Windows:** `setup-ncc.ps1` now refuses to run over an existing install (set `NCC_FORCE_CLEAN=1` to delete it on purpose) and keeps the Prism password in `secrets.json`. To upgrade, use **System → Updates & backups** or `ncc-orchestrator update`.
@@ -491,7 +493,7 @@ Results, measurements and what is still open: [`docs/audit/`](docs/audit/README.
 | API and UI architecture | [`docs/API_AND_UI_ARCHITECTURE.md`](docs/API_AND_UI_ARCHITECTURE.md) |
 | Web UI design system and accessibility rules | [`docs/ui/DESIGN_SYSTEM.md`](docs/ui/DESIGN_SYSTEM.md) |
 | Website and live demo (how they are built and deployed) | [Website](https://ltspv75bro.github.io/Nutanix-ncc-orchestrator/), [live demo](https://ltspv75bro.github.io/Nutanix-ncc-orchestrator/demo/), [`site/README.md`](site/README.md) |
-| Release notes and history | [`docs/releases/`](docs/releases) (latest: [v2.4.0](docs/releases/RELEASE_NOTES_v2.4.0.md)), [`CHANGELOG.md`](CHANGELOG.md) |
+| Release notes and history | [`docs/releases/`](docs/releases) (latest: [v2.4.1](docs/releases/RELEASE_NOTES_v2.4.1.md)), [`CHANGELOG.md`](CHANGELOG.md) |
 
 ---
 

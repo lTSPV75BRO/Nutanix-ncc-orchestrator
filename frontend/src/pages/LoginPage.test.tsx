@@ -61,6 +61,17 @@ describe("LoginPage", () => {
     expect(screen.queryByText("No sign-in method is configured")).not.toBeInTheDocument();
   });
 
+  it("names the SAML provider on its button when set", () => {
+    renderLogin({ localEnabled: false, oidcEnabled: true, oidcLabel: "Microsoft", samlEnabled: true, samlLabel: "Okta" });
+    expect(screen.getByRole("button", { name: /Sign in with Okta/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Sign in with Microsoft/ })).toBeInTheDocument();
+  });
+
+  it("keeps the plain SAML wording without a name", () => {
+    renderLogin({ localEnabled: false, oidcEnabled: true, samlEnabled: true });
+    expect(screen.getByRole("button", { name: /Sign in with SAML/ })).toBeInTheDocument();
+  });
+
   it("explains a failed single sign-on and clears it from the address bar", () => {
     window.history.replaceState(null, "", "/?sso_error=no_role");
     renderLogin({ oidcEnabled: true });

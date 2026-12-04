@@ -219,12 +219,18 @@ func removeScheduleLine(content, marker string) (string, bool) {
 	return strings.Join(out, "\n") + "\n", removed
 }
 
+var readCurrentCrontab = func() ([]byte, error) {
+	return exec.Command("crontab", "-l").CombinedOutput()
+}
+
 func listCronSchedules(taskName string) error {
 	marker := scheduleMarker(taskName)
-	out, err := exec.Command("crontab", "-l").CombinedOutput()
+	out, err := readCurrentCrontab()
 	if err != nil {
 		low := strings.ToLower(string(out))
-		if strings.Contains(low, "no crontab") {
+		// Minimal Ubuntu installations commonly omit the cron package. Auto
+		// detection must still go on to inspect a systemd timer.
+		if errors.Is(err, exec.ErrNotFound) || strings.Contains(low, "no crontab") {
 			fmt.Printf("No cron entries found for marker %q\n", marker)
 			return nil
 		}
@@ -320,6 +326,9 @@ func runScheduleCommandNow(runCmd string) error {
 }
 
 func buildCronScheduleLine(cronSpec, runCmd, logPath, marker string, withLock bool) string {
+	// Like the systemd timer, tag the run as scheduled: the dashboard labels it
+	// so, and its generated run id says where it came from.
+	runCmd = "NCC_RUN_SOURCE=scheduled " + runCmd
 	if withLock {
 		lockFile := filepath.Join(filepath.Dir(logPath), ".ncc-scheduler.lock")
 		return fmt.Sprintf("%s flock -n %s -c %s >> %s 2>&1 # %s",

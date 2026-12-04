@@ -365,4 +365,55 @@ func TestSSOConfigPersistAndCertGeneration(t *testing.T) {
 	if !strings.Contains(rrGet.Body.String(), "/saml/metadata") {
 		t.Fatalf("GET sso should expose sp_metadata_url: %s", rrGet.Body.String())
 	}
+	if s.samlLabel() != "" {
+		t.Fatalf("no button name was set, got %q", s.samlLabel())
+	}
+}
+
+func TestSSOButtonLabel(t *testing.T) {
+	s := newDBServer(t)
+	idpXML := `<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="https://idp.example.com/metadata">` +
+		`<IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">` +
+		`<SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://idp.example.com/sso"/>` +
+		`</IDPSSODescriptor></EntityDescriptor>`
+	put := func(enabled bool) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]interface{}{
+			"enabled":          enabled,
+			"root_url":         "https://ncc.example.com",
+			"idp_metadata_xml": idpXML,
+			"button_label":     "  Okta  ",
+		})
+		rr := httptest.NewRecorder()
+		s.handleSSO(rr, httptest.NewRequest(http.MethodPut, "/api/v1/settings/sso", strings.NewReader(string(body))))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("PUT sso: %d (%s)", rr.Code, rr.Body.String())
+		}
+	}
+	put(true)
+	if got := s.samlLabel(); got != "Okta" {
+		t.Fatalf("samlLabel = %q, want Okta", got)
+	}
+	rr := httptest.NewRecorder()
+	s.handleSSO(rr, httptest.NewRequest(http.MethodGet, "/api/v1/settings/sso", nil))
+	if !strings.Contains(rr.Body.String(), `"button_label":"Okta"`) {
+		t.Fatalf("GET sso should return the button name: %s", rr.Body.String())
+	}
+	me := httptest.NewRecorder()
+	s.handleMe(me, httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil))
+	if !strings.Contains(me.Body.String(), `"saml_label":"Okta"`) {
+		t.Fatalf("/me should name the SAML provider: %s", me.Body.String())
+	}
+	// Turned off: no name on a button that is not shown.
+	put(false)
+	if got := s.samlLabel(); got != "" {
+		t.Fatalf("samlLabel with SAML off = %q", got)
+	}
+}
+
+func TestSSOButtonLabelFromFlags(t *testing.T) {
+	s := &apiServer{samlEnabled: true, samlFromFlags: true, samlFlagLabel: " Entra ID "}
+	if got := s.samlLabel(); got != "Entra ID" {
+		t.Fatalf("samlLabel = %q, want Entra ID", got)
+	}
 }

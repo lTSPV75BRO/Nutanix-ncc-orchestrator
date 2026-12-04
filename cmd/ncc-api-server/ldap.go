@@ -6,8 +6,10 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
@@ -113,6 +115,11 @@ type ldapProvider struct {
 	roleMap      map[string]Role // keys lowercased for case-insensitive AD matching
 	defaultRole  Role
 	timeout      time.Duration
+
+	// preferred is the index in urls of the server that answered last. Logins
+	// start there, so a domain controller that is down costs one timeout once,
+	// not on every sign-in (self-healing failover).
+	preferred atomic.Int32
 
 	// lookupOverride replaces the directory round trip in tests.
 	lookupOverride func(username, password string) (ldapLookupResult, bool, error)
@@ -253,11 +260,44 @@ func ldapHost(serverURL string) string {
 	return u.Hostname()
 }
 
+// dialOrder lists the indexes of urls to try: the one that answered last,
+// then the others in their configured order.
+func (p *ldapProvider) dialOrder() []int {
+	n := len(p.urls)
+	first := int(p.preferred.Load())
+	if first < 0 || first >= n {
+		first = 0
+	}
+	order := make([]int, 0, n)
+	order = append(order, first)
+	for i := 0; i < n; i++ {
+		if i != first {
+			order = append(order, i)
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	return order
+}
+
+// ldapDialTimeout bounds the TCP connect, so an unreachable server is skipped
+// quickly instead of after the system's connect timeout (often minutes).
+func ldapDialTimeout(opTimeout time.Duration) time.Duration {
+	const max = 10 * time.Second
+	if opTimeout <= 0 || opTimeout > max {
+		return max
+	}
+	return opTimeout
+}
+
 // dial connects to the first reachable configured URL, applying StartTLS when
 // requested for plain ldap:// connections.
 func (p *ldapProvider) dial() (*ldap.Conn, error) {
 	var lastErr error
-	for _, u := range p.urls {
+	dialer := &net.Dialer{Timeout: ldapDialTimeout(p.timeout)}
+	for _, i := range p.dialOrder() {
+		u := p.urls[i]
 		tlsCfg, err := p.tlsConfig(u)
 		if err != nil {
 			return nil, err
@@ -265,9 +305,9 @@ func (p *ldapProvider) dial() (*ldap.Conn, error) {
 		isLDAPS := strings.HasPrefix(strings.ToLower(u), "ldaps://")
 		var conn *ldap.Conn
 		if isLDAPS {
-			conn, err = ldap.DialURL(u, ldap.DialWithTLSConfig(tlsCfg))
+			conn, err = ldap.DialURL(u, ldap.DialWithTLSConfig(tlsCfg), ldap.DialWithDialer(dialer))
 		} else {
-			conn, err = ldap.DialURL(u)
+			conn, err = ldap.DialURL(u, ldap.DialWithDialer(dialer))
 		}
 		if err != nil {
 			lastErr = err
@@ -280,6 +320,9 @@ func (p *ldapProvider) dial() (*ldap.Conn, error) {
 				lastErr = fmt.Errorf("ldap StartTLS: %w", err)
 				continue
 			}
+		}
+		if prev := p.preferred.Swap(int32(i)); int(prev) != i {
+			serverLog.Info("ldap: using another directory server", "profile", p.name, "url", u)
 		}
 		return conn, nil
 	}

@@ -626,6 +626,19 @@ type logSource struct {
 	patterns []string
 }
 
+const maxLogTailBytes int64 = 4 << 20
+
+func logTailByteLimit(r *http.Request, fallback int64) int64 {
+	maxBytes := fallback
+	if v := r.URL.Query().Get("bytes"); v != "" {
+		var n int64
+		if _, err := fmt.Sscan(v, &n); err == nil && n > 0 && n <= maxLogTailBytes {
+			maxBytes = n
+		}
+	}
+	return maxBytes
+}
+
 func (s *apiServer) logSources() []logSource {
 	logsDir := filepath.Dir(s.runnerLogPath)
 	if strings.TrimSpace(logsDir) == "" || logsDir == "." {
@@ -728,13 +741,7 @@ func (s *apiServer) handleLogs(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, envelope{Success: false, Error: "that file is not part of the " + src.Label + " log"})
 		return
 	}
-	maxBytes := int64(256 << 10)
-	if v := r.URL.Query().Get("bytes"); v != "" {
-		var n int64
-		if _, err := fmt.Sscan(v, &n); err == nil && n > 0 && n <= 4<<20 {
-			maxBytes = n
-		}
-	}
+	maxBytes := logTailByteLimit(r, 256<<10)
 	abs := s.absPath(file)
 	content, err := readTailFile(abs, maxBytes)
 	if err != nil {

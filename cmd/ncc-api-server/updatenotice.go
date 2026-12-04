@@ -124,6 +124,21 @@ func (s *apiServer) updateBusy() bool {
 	return busy
 }
 
+// cachedUpdateLookup returns the saved release lookup of this version when it
+// succeeded, without starting a new one. GET /api/v1/settings/update shows it,
+// so the Updates page and the banner agree before anyone presses Check.
+func (s *apiServer) cachedUpdateLookup() *updateNoticeResult {
+	s.updateNotice.mu.Lock()
+	defer s.updateNotice.mu.Unlock()
+	s.loadUpdateNoticeLocked()
+	last := s.updateNotice.last
+	if last == nil || last.Current != Version || last.Error != "" || strings.TrimSpace(last.Latest) == "" {
+		return nil
+	}
+	cp := *last
+	return &cp
+}
+
 // updateNoticeSnapshot returns the cached result and, when it is stale, starts
 // one lookup in the background (never more than one at a time). The caller
 // gets the cached answer right away; the next poll sees the new one.

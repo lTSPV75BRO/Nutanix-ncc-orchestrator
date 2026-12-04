@@ -65,3 +65,35 @@ func TestHostScheduleSaveWithoutVersion(t *testing.T) {
 		t.Fatalf("schedule = %+v", st)
 	}
 }
+
+func TestParseScheduleHealthUsesNewestOutcome(t *testing.T) {
+	tests := []struct {
+		name        string
+		log         string
+		wantSuccess string
+		wantError   string
+	}{
+		{
+			name:        "later success clears old error",
+			log:         "Error: some clusters failed: [10.0.0.1]\nAll clusters processed successfully\n",
+			wantSuccess: "All clusters processed successfully",
+		},
+		{
+			name:      "later error overrides old success",
+			log:       "All clusters processed successfully\nError: some clusters failed: [10.0.0.1]\n",
+			wantError: "Error: some clusters failed: [10.0.0.1]",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "ncc-scheduler.log")
+			if err := os.WriteFile(path, []byte(tt.log), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got := parseScheduleHealthFromLog(path)
+			if got["last_success"] != tt.wantSuccess || got["last_error"] != tt.wantError {
+				t.Fatalf("parseScheduleHealthFromLog() = %#v, want success=%q error=%q", got, tt.wantSuccess, tt.wantError)
+			}
+		})
+	}
+}

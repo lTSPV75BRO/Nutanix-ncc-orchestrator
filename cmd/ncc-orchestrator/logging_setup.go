@@ -115,6 +115,43 @@ func setupFileLogger(logPath string, lvl zerolog.Level) error {
 	return nil
 }
 
+// ensureRunID makes sure this run has an id before anything is logged. The
+// API server passes NCC_RUN_ID to the runs it starts; runs started by the
+// systemd timer, cron, the Windows task or by hand get one here, in the same
+// sortable form (UTC time, then a suffix), so every line in the shared runner
+// log, the heartbeat and run-summary.json name the run. It is exported to the
+// environment so child processes (NCC over SSH helpers, hooks) inherit it.
+func ensureRunID(now time.Time) string {
+	if id := strings.TrimSpace(os.Getenv("NCC_RUN_ID")); id != "" {
+		return id
+	}
+	source := strings.TrimSpace(os.Getenv("NCC_RUN_SOURCE"))
+	if source == "" {
+		source = "manual"
+	}
+	id := fmt.Sprintf("%s-%s-%d", now.UTC().Format("20060102T150405Z"), runIDSourceTag(source), os.Getpid())
+	_ = os.Setenv("NCC_RUN_ID", id)
+	return id
+}
+
+// runIDSourceTag keeps the source part of a generated run id short and safe
+// for file names (runs are archived under runs/<id>).
+func runIDSourceTag(source string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(source) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+		if b.Len() >= 12 {
+			break
+		}
+	}
+	if b.Len() == 0 {
+		return "manual"
+	}
+	return b.String()
+}
+
 // runLogContext tags every runner log line with the run it belongs to (set by
 // the API server or scheduler that started the run) and the process, so lines
 // from runs that overlap in the shared log can be told apart.

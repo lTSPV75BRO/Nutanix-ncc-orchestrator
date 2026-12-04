@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -33,6 +35,38 @@ type selfHealRunOptions struct {
 	Fix          bool
 	CheckIDs     []string
 	NoDisruptive bool
+}
+
+// defaultSelfHealEvery is how often the doctor checks run when nothing was
+// configured: report only (no fixes without --self-heal-auto-fix), so a full
+// disk, an expiring certificate, stale backups or a schedule that stopped
+// running reach the failure alerts instead of waiting for someone to open
+// System Health.
+const defaultSelfHealEvery = 6 * time.Hour
+
+// defaultSelfHealInterval resolves --self-heal-interval: an explicit flag
+// wins, then NCC_SELF_HEAL_INTERVAL, then the default outside Kubernetes
+// (where the pods' probes and the cluster's monitoring do this job).
+func defaultSelfHealInterval(flagValue time.Duration, flagSet, kubernetes bool) time.Duration {
+	if flagSet {
+		return flagValue
+	}
+	if raw := strings.TrimSpace(os.Getenv("NCC_SELF_HEAL_INTERVAL")); raw != "" {
+		if raw == "0" {
+			return 0
+		}
+		if d, err := time.ParseDuration(raw); err == nil && d >= 0 {
+			if d > 0 && d < 5*time.Minute {
+				d = 5 * time.Minute
+			}
+			return d
+		}
+		serverLog.Warn("ignoring NCC_SELF_HEAL_INTERVAL", "value", raw)
+	}
+	if kubernetes {
+		return flagValue
+	}
+	return defaultSelfHealEvery
 }
 
 // startSelfHealLoop launches the periodic self-heal goroutine when an interval
@@ -228,4 +262,15 @@ func (s *apiServer) cachedSelfHeal() *selfHealReport {
 	s.selfHealMu.RLock()
 	defer s.selfHealMu.RUnlock()
 	return s.lastSelfHeal
+}
+
+// flagWasSet reports whether name was given on the command line.
+func flagWasSet(name string) bool {
+	set := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			set = true
+		}
+	})
+	return set
 }

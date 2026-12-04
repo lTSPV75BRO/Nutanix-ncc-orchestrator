@@ -1,8 +1,8 @@
 # Roadmap
 
-Planned and proposed work that is not yet in v2.4.0. Finished work is in
+Planned and proposed work that is not yet in v2.4.1. Finished work is in
 [`CHANGELOG.md`](../CHANGELOG.md) and the
-[release notes](releases/RELEASE_NOTES_v2.4.0.md). Findings from the 2026
+[release notes](releases/RELEASE_NOTES_v2.4.1.md). Findings from the 2026
 quality and security review, with IDs, are in
 [`audit/findings.md`](audit/findings.md).
 
@@ -14,7 +14,6 @@ days, M under a week, L longer.
 
 | Item | Scope | Size |
 | --- | --- | --- |
-| First release from the new workflow (REL-05) | The `release` environment and keys exist. Publish a candidate, then 2.4.0, and check that the workflow's own verification passes and that installs update to it. | S |
 | Published images stay as they are (REL-10) | Push images only from the release workflow, or under another tag from `main`. | S |
 | Server-side report pagination | Build only the requested `checks_snapshot` or `agg_rows` page instead of loading and filtering the whole report before slicing. | M |
 | Kubernetes HA integration test | Two API replicas, shared storage, CronJob execution, schedule updates and pod rescheduling on separate nodes; add a 7,000-cluster data set with memory figures. | L |

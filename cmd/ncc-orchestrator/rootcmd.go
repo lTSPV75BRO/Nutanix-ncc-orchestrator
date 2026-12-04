@@ -66,7 +66,11 @@ Run 'ncc-orchestrator --help' for a full list of options.
 			}
 			// Setup console logger first for early error visibility
 			consoleWriter := zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.RFC3339}
-			consoleLogger := zerolog.New(consoleWriter).With().Timestamp().Logger()
+			// Every line names the run, including the ones written before the
+			// file logger exists (scheduled runs append stderr to the same log).
+			ensureRunID(time.Now())
+			consoleLogger := runLogContext(zerolog.New(consoleWriter).With().Timestamp()).Logger()
+			log.Logger = consoleLogger
 			zerolog.SetGlobalLevel(zerolog.InfoLevel)
 
 			// Backward-compatible aliases for old root flags.
@@ -163,7 +167,10 @@ Run 'ncc-orchestrator --help' for a full list of options.
 				Dur("retryMaxDelay", cfg.RetryMaxDelay).
 				Msg("starting NCC orchestrator")
 
-			skipPreflight, _ := cmd.Flags().GetBool("skip-preflight-check")
+			// viper, not cmd.Flags(): the flag, or the config's
+			// runner.execution.skip-preflight-check. Runs the API
+			// server starts on Kubernetes rely on it (only the CronJob passes the flag).
+			skipPreflight := skipPreflightRequested()
 			if !skipPreflight {
 				preflightCfgPath := strings.TrimSpace(viper.GetString("config"))
 				report := buildPreflightReport(preflightCfgPath)
@@ -584,12 +591,15 @@ Run 'ncc-orchestrator --help' for a full list of options.
 				hbPath := filepath.Join(hbDir, fmt.Sprintf(".ncc-run-active-%d.json", os.Getpid()))
 				if hb, err := json.Marshal(map[string]interface{}{
 					"pid":        os.Getpid(),
+					"run_id":     strings.TrimSpace(os.Getenv("NCC_RUN_ID")),
 					"started_at": runStart.UTC().Format(time.RFC3339),
 					"clusters":   cfg.Clusters,
 					"source":     hbSource,
+					"host":       heartbeatHost(),
 				}); err == nil {
 					_ = os.WriteFile(hbPath, hb, 0o644)
-					defer func() { _ = os.Remove(hbPath) }()
+					stopBeat := keepHeartbeatFresh(hbPath)
+					defer func() { stopBeat(); _ = os.Remove(hbPath) }()
 				}
 			}
 

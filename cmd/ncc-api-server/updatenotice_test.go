@@ -142,3 +142,27 @@ func TestUpdateNoticeStaleRules(t *testing.T) {
 		t.Fatal("nothing cached is stale")
 	}
 }
+
+func TestUpdateStatusShowsTheCachedLookup(t *testing.T) {
+	s, calls := noticeServer(t, updateNoticeResult{})
+	s.recordUpdateNotice(updateNoticeResult{CheckedAt: time.Now().UTC(), Current: Version, Latest: "v9.9.9", Available: true})
+	rec := httptest.NewRecorder()
+	s.handleUpdateCheck(rec, httptest.NewRequest(http.MethodGet, "/api/v1/settings/update", nil))
+	var env struct {
+		Data map[string]interface{} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.Data["latest_version"] != "9.9.9" || env.Data["update_available"] != true || env.Data["checked_at"] == nil {
+		t.Fatalf("status = %v", env.Data)
+	}
+	if n := atomic.LoadInt32(calls); n != 0 {
+		t.Fatalf("a status poll looked up the release (%d)", n)
+	}
+	// A failed lookup is not shown as a version.
+	s.recordUpdateNotice(updateNoticeResult{CheckedAt: time.Now().UTC(), Current: Version, Error: "offline"})
+	if s.cachedUpdateLookup() != nil {
+		t.Fatal("a failed lookup was offered as the latest version")
+	}
+}

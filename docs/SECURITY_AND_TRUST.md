@@ -263,7 +263,7 @@ the matching GitHub release tag.
 $ ncc-orchestrator verify
 ncc-orchestrator verify
 -----------------------
-version:           2.4.0
+version:           2.4.1
 stream:            Release
 build_date:        2026-09-25T20:00:00Z
 go_version:        go1.27.1
@@ -276,7 +276,7 @@ license:           MIT
 project_url:       https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator
 affiliation:       independent open-source project; not affiliated with or endorsed by Nutanix, Inc.
 verify:            compare executable_sha256 against checksums.txt at
-                   https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator/releases/tag/v2.4.0
+                   https://github.com/lTSPV75BRO/Nutanix-ncc-orchestrator/releases/tag/v2.4.1
 ```
 
 ### `go version -m <binary>`
@@ -306,9 +306,9 @@ Starting in v2.2.0 the dialog shows:
 | Field | Value |
 | ----- | ----- |
 | File description | NCC Orchestrator (CLI + v2 lifecycle manager) |
-| File version | 2.4.0.0 |
+| File version | 2.4.1.0 |
 | Product name | NCC Orchestrator |
-| Product version | 2.4.0 |
+| Product version | 2.4.1 |
 | Company | ncc-orchestrator (open-source project) |
 | Copyright | (c) 2025-2026 Prajwal Vernekar and contributors. MIT licensed; see LICENSE. |
 | Legal trademarks | NCC and Nutanix are trademarks of their respective owners; this project is not affiliated with or endorsed by Nutanix, Inc. |
@@ -328,7 +328,7 @@ GPG-signed. After importing that key:
 
 ```bash
 git fetch --tags
-git tag -v v2.4.0
+git tag -v v2.4.1
 # expected: "Good signature from <maintainer>"
 ```
 
@@ -351,7 +351,7 @@ blobs.
 ```json
 {
   "product": "NCC Orchestrator",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "stream": "Release",
   "git_revision": "914c71d27fb10cd4...",
   "git_dirty": false,
@@ -1181,7 +1181,11 @@ SAML can be configured two ways:
 Either way the server exposes `/saml/metadata` and `/saml/acs`; `/saml/login`
 starts the SP-initiated flow. Map IdP group/role attribute values to local roles
 with the role attribute + role map (e.g. `ncc-admins=admin,ncc-ops=operator`);
-unmatched users fall back to the default role (`viewer`). A SAML user whose
+unmatched users fall back to the default role (`viewer`). **Sign-in button
+name** (`button_label`, or `--saml-button-label` with startup flags) names the
+identity provider on the login page as "Sign in with …", like OIDC's; left
+empty, the button says "Sign in with SAML" (or "single sign-on" when it is the
+only one). A SAML user whose
 name matches a local account is refused (audited as `auth.saml.login` with
 reason `username_conflict`), so an IdP identity can never take over a local
 account's name or the role its personal access tokens re-resolve to.

@@ -98,6 +98,8 @@ type LoginPageProps = {
   /** Active Directory / LDAP sign-in is configured (works without local accounts). */
   ldapEnabled?: boolean;
   samlEnabled: boolean;
+  /** Names the SAML identity provider on its button. */
+  samlLabel?: string;
   /** OpenID Connect sign-in is configured; oidcLabel names the provider. */
   oidcEnabled?: boolean;
   oidcLabel?: string;
@@ -204,6 +206,7 @@ export function LoginPage({
   localEnabled,
   ldapEnabled,
   samlEnabled,
+  samlLabel,
   oidcEnabled,
   oidcLabel,
   bootstrapPending,
@@ -452,7 +455,7 @@ export function LoginPage({
                 window.location.href = "/saml/login";
               }}
             >
-              {oidcEnabled ? "Sign in with SAML" : "Sign in with single sign-on"}
+              {samlLabel ? `Sign in with ${samlLabel}` : oidcEnabled ? "Sign in with SAML" : "Sign in with single sign-on"}
             </Button>
           ) : null}
         </div>

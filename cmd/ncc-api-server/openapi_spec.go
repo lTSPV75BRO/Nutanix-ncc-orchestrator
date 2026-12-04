@@ -77,7 +77,7 @@ func apiRouteCatalog() []routeMeta {
 		{Path: "/api/v1/settings/password-resets/{name}", Methods: []string{http.MethodDelete}, Description: "Admin-only: dismiss a pending password-reset request without resetting the password (resetting it clears the request automatically)"},
 		{Path: "/api/v1/settings/users", Methods: []string{http.MethodGet, http.MethodPost}, Description: "Admin-only: list local accounts / create one (last-admin + reserved-admin protection)", SampleBody: "{\n  \"username\": \"alice\",\n  \"password\": \"\",\n  \"role\": \"operator\",\n  \"must_change_password\": true\n}"},
 		{Path: "/api/v1/settings/users/{name}", Methods: []string{http.MethodPut, http.MethodDelete}, Description: "Admin-only: update role / reset password / set must-change, or delete an account", SampleBody: "{\n  \"role\": \"viewer\",\n  \"password\": \"\",\n  \"must_change_password\": true\n}"},
-		{Path: "/api/v1/settings/sso", Methods: []string{http.MethodGet, http.MethodPut}, Description: "Admin-only: read/update the runtime SAML SSO configuration (read-only when configured via startup flags)", SampleBody: "{\n  \"enabled\": true,\n  \"root_url\": \"https://ncc.example.com\",\n  \"idp_metadata_url\": \"https://idp.example.com/metadata\",\n  \"role_attribute\": \"groups\",\n  \"role_map\": \"ncc-admins=admin,ncc-ops=operator\",\n  \"default_role\": \"viewer\"\n}"},
+		{Path: "/api/v1/settings/sso", Methods: []string{http.MethodGet, http.MethodPut}, Description: "Admin-only: read/update the runtime SAML SSO configuration (read-only when configured via startup flags)", SampleBody: "{\n  \"enabled\": true,\n  \"root_url\": \"https://ncc.example.com\",\n  \"idp_metadata_url\": \"https://idp.example.com/metadata\",\n  \"role_attribute\": \"groups\",\n  \"role_map\": \"ncc-admins=admin,ncc-ops=operator\",\n  \"default_role\": \"viewer\",\n  \"button_label\": \"Okta\"\n}"},
 		{Path: "/api/v1/settings/oidc", Methods: []string{http.MethodGet, http.MethodPut}, Description: "Admin-only: read/update the OpenID Connect sign-in configuration (client secret is write-only; discovery is checked before saving)", SampleBody: "{\n  \"enabled\": true,\n  \"issuer_url\": \"https://login.microsoftonline.com/<tenant-id>/v2.0\",\n  \"client_id\": \"<application-id>\",\n  \"client_secret\": \"<client-secret>\",\n  \"root_url\": \"https://ncc.example.com\",\n  \"groups_claim\": \"groups\",\n  \"role_map\": \"ncc-admins=admin,ncc-ops=operator\",\n  \"default_role\": \"viewer\",\n  \"button_label\": \"Microsoft\"\n}"},
 		{Path: "/api/v1/settings/oidc/test", Methods: []string{http.MethodPost}, Description: "Admin-only: run OIDC discovery against an issuer without saving (returns endpoints, scopes, claims, PKCE support)", SampleBody: "{\n  \"issuer_url\": \"https://accounts.google.com\"\n}"},
 		{Path: "/api/v1/settings/ldap", Methods: []string{http.MethodGet, http.MethodPut}, Description: "Admin-only: read/update the runtime LDAP/Active Directory configuration: the default directory plus optional named directory profiles (profiles[]) picked by UPN suffix or NetBIOS domain. Bind passwords and CA certs are write-only; omitting profiles keeps the stored ones. Read-only when configured via startup flags", SampleBody: "{\n  \"enabled\": true,\n  \"url\": \"ldaps://dc1.corp.example.com:636\",\n  \"bind_dn\": \"CN=ncc-svc,OU=Service Accounts,DC=corp,DC=example,DC=com\",\n  \"bind_password\": \"service-account-secret\",\n  \"base_dn\": \"DC=corp,DC=example,DC=com\",\n  \"role_map\": \"CN=NCC-Admins,OU=Groups,DC=corp,DC=example,DC=com=admin\",\n  \"default_role\": \"viewer\"\n}"},
@@ -218,7 +218,7 @@ func (s *apiServer) buildOpenAPISpecBase() map[string]interface{} {
 		"openapi": "3.0.3",
 		"info": map[string]interface{}{
 			"title":       "NCC Orchestrator API",
-			"version":     "2.4.0",
+			"version":     "2.4.1",
 			"description": "REST API for NCC orchestrator run control, artifacts, settings, and analytics.",
 		},
 		"servers": []map[string]interface{}{
@@ -378,6 +378,7 @@ func (s *apiServer) buildOpenAPISpecBase() map[string]interface{} {
 									"role_attribute":   "groups",
 									"role_map":         "ncc-admins=admin,ncc-ops=operator",
 									"default_role":     "viewer",
+									"button_label":     "Okta",
 								},
 							},
 						},

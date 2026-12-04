@@ -8,6 +8,107 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+## [2.4.1] - 2026-12-04
+
+### Fixed
+
+- **Finished runner pods no longer show as running on Kubernetes.** A runner
+  pod killed mid-run left its heartbeat on the shared volume; it named PID 1,
+  which in the API pod is the API server, so Active Runs listed the run as
+  running for ever. Heartbeats now carry the host and are refreshed every 30
+  seconds, one from another host counts as gone after 3 minutes without a
+  refresh, and the process check looks at the program name only.
+- **Phone findings cards fit at 320 px.** The card's top row wraps instead of
+  pushing the KB link past the screen edge (WCAG 1.4.10 reflow test).
+- **Every runner log line has a `run_id`.** Scheduled runs (systemd timer,
+  cron, Windows task) and runs started by hand had none, and lines logged
+  before the log file was opened had no run context at all. The runner now
+  makes an id when none is given (`<UTC time>-<source>-<pid>`), uses it on
+  every line, in its heartbeat and in `run-summary.json`, so Active Runs and
+  History show one id from start to finish.
+- **Cron runs count as scheduled.** Cron entries set
+  `NCC_RUN_SOURCE=scheduled` like the systemd timer, so the dashboard no
+  longer labels them as manual runs (re-create the schedule to update an
+  existing entry).
+- **Ubuntu systemd schedules show as installed without cron.** Automatic
+  schedule detection now continues to check systemd timers when `crontab` is
+  unavailable, instead of reporting an installed timer as missing.
+- **Scheduler outcome reflects the latest run.** An older failure in the
+  scheduler log no longer overrides a newer successful run in the dashboard.
+- **Runner logs include useful history.** The runner-log endpoint now returns
+  up to 4 MiB instead of a 64 KiB tail, so large structured entries no longer
+  leave the dashboard showing only a few lines.
+- **Prism Central discovery uses canonical credentials.** Cluster Groups and
+  other API discovery flows now honor `runner.credentials.username` and
+  `runner.credentials.password` from schema-version 1 configuration files.
+
+- **Updates show as one update again.** The backup, the hand-over and the
+  update helper's work appear as one set of steps on Updates & backups, instead
+  of a separate "update in progress" alert next to the helper's progress. The
+  "Update available" offer is hidden while an update runs, the page follows the
+  API server's restart and reloads on the new version, and the component
+  versions refresh afterwards. The API server reports the id of the upgrade it
+  handed over (`job.request_id`), so the page knows when the helper has picked
+  it up and says so if nothing reports for two minutes.
+- **Updates & backups shows the newer release the banner knows about.**
+  `GET /api/v1/settings/update` includes the daily cached release lookup
+  (`latest_version`, `update_available`, `checked_at`) without asking GitHub,
+  so the page and the banner agree before anyone presses Check for updates.
+
+- **Run now works on Kubernetes.** A run started from the web UI or the API
+  exited with code 2: the API server runs the orchestrator without the
+  CronJob's `--skip-preflight-check`, and the preflight check fails in a pod.
+  On Kubernetes the API server now passes the flag itself, and the runner
+  honors `runner.execution.skip-preflight-check` from the config file (it only
+  read the command-line flag).
+- **Findings on a phone.** The findings table needed about 1,060 px and was
+  clipped to a short scrolling box on a phone. Below 768 px each finding is a
+  card (severity, handling, KB, check, cluster with AOS and NCC, the start of
+  the detail), the page scrolls as a whole, the bulk-action bar stays under the
+  top bar while scrolling, the pager is compact and the details panel opens
+  full width. Phones offer two views, Findings and By check. Desktop is
+  unchanged.
+
+### Added
+
+- **Alerts when a sign-in provider is down.** The API server checks AD/LDAP,
+  the OpenID Connect provider and the SAML IdP every 5 minutes
+  (`--dependency-check-interval`, `NCC_DEPENDENCY_CHECK_INTERVAL`) and alerts
+  (`auth_dependency_failure`) after two failed checks in a row, then again when
+  it answers (`auth_dependency_recovered`). An expiring SAML certificate and
+  clock drift from the IdP alert too. System Health lists the new OpenID
+  Connect and SAML IdP checks.
+- **More self-healing.** After an outage the OpenID Connect provider is rebuilt
+  and the SAML IdP metadata fetched again; the metadata is also refreshed once
+  a day, so a rotated IdP certificate is trusted without an admin. AD/LDAP
+  logins start at the directory server that answered last and give up on an
+  unreachable one after at most 10 seconds, so one domain controller being
+  down no longer slows every sign-in.
+- **The `doctor` checks run by default.** Outside Kubernetes the API server
+  runs them every 6 hours, report only, so a full disk, an expiring
+  certificate, stale backups or runs that stopped coming reach the failure
+  alerts. `--self-heal-interval 0` or `NCC_SELF_HEAL_INTERVAL=0` turns it off.
+- **SAML sign-in button name.** Like OIDC, SAML has a **Sign-in button name**
+  (Settings → Access, `button_label` on `/api/v1/settings/sso`, or
+  `--saml-button-label` with startup flags), shown as "Sign in with Okta" on
+  the sign-in page. `/api/v1/auth/me` and `/api/v1/health` report it as
+  `saml_label`.
+
+### Changed
+
+- **Dependencies.** go-oidc 3.22.0, golang-jwt 5.4.0, OpenTelemetry 1.48.0,
+  MCP Go SDK 1.9.0, golang.org/x/net 0.63.0; vite 8.4.1, monaco-editor 0.58.0
+  and the other frontend minor and patch updates; actions/setup-go 7.1.0 and
+  the CodeQL actions. `govulncheck` and `npm audit` report nothing.
+- **Version 2.4.1.** All programs, the web UI, the Helm chart, the Kubernetes
+  manifests and the installers are stamped 2.4.1.
+- **Release binaries keep their symbol table.** Builds use `-w` instead of
+  `-w -s`: stripped Go programs are tagged "obfuscated" by malware scanners and
+  flagged by machine-learning engines (Microsoft Defender
+  `Trojan:Script/Wacatac.C!ml`). The programs are about 8% larger.
+
 ## [2.4.0] - 2026-11-28
 
 Release candidates: `2.4.0-rc.1` and `2.4.0-rc.2` (fixes `verify --online`), 2026-11-24; `2.4.0-rc.3` (Linux and Windows hardening, quieter pages), 2026-11-27.

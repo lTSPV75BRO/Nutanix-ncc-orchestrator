@@ -404,12 +404,25 @@ func fetchDiscoverClusterRowsV3(pcURL, username, password string, insecure bool)
 	return out, nil
 }
 
+func loadDiscoveryConfigFile(cfgFile string) error {
+	viper.SetConfigFile(cfgFile)
+	if err := viper.ReadInConfig(); err != nil {
+		return fmt.Errorf("read config %s: %w", cfgFile, err)
+	}
+	// The runner supports the canonical nested schema (for example,
+	// runner.credentials.password). Discovery reads the legacy flat keys
+	// below, so normalize them just as bindConfig does.
+	normalizeCanonicalConfig()
+	return nil
+}
+
 // runDiscoverClusters lists clusters from Prism Central (default v4 GET clustermgmt; optional v3 or v4→v3 fallback).
 func runDiscoverClusters(cmd *cobra.Command, args []string) error {
 	// Load config file if set (so prism-central-url, username, etc. can come from config)
 	if cfgFile := viper.GetString("config"); cfgFile != "" {
-		viper.SetConfigFile(cfgFile)
-		_ = viper.ReadInConfig()
+		if err := loadDiscoveryConfigFile(cfgFile); err != nil {
+			return exitConfig(err)
+		}
 	}
 	pcURL := strings.TrimSuffix(strings.TrimSpace(viper.GetString("prism-central-url")), "/")
 	if pcURL == "" {

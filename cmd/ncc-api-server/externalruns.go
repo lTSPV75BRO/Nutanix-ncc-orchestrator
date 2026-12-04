@@ -26,9 +26,44 @@ import (
 
 type runHeartbeat struct {
 	PID       int      `json:"pid"`
+	RunID     string   `json:"run_id,omitempty"` // 2.4.1+: the id in its log lines and run-summary.json
 	StartedAt string   `json:"started_at"`
 	Clusters  []string `json:"clusters"`
 	Source    string   `json:"source"`
+	Host      string   `json:"host,omitempty"` // 2.4.1+: the runner's host name (on Kubernetes, its pod)
+}
+
+// foreignHeartbeatStaleAfter is how long a heartbeat from another host may go
+// untouched before it counts as gone. Runners touch theirs every 30 seconds
+// (older runners never do, so theirs expire this long after they start).
+const foreignHeartbeatStaleAfter = 3 * time.Minute
+
+// localHostName is this machine's (pod's) host name; tests replace it.
+var localHostName = func() string {
+	h, _ := os.Hostname()
+	return strings.TrimSpace(h)
+}
+
+// heartbeatForeign reports whether a heartbeat was written on another host,
+// where its process ID cannot be looked up.
+func heartbeatForeign(hb runHeartbeat, kubernetes bool) bool {
+	host := strings.TrimSpace(hb.Host)
+	if host == "" {
+		return kubernetes
+	}
+	return !strings.EqualFold(host, localHostName())
+}
+
+// heartbeatAlive reports whether the run behind a heartbeat is still going.
+// A process ID only means something on the host that wrote it: on Kubernetes
+// the runner pod's PID 1 is this API server's PID 1. So a heartbeat from
+// another host (or one without a host, written by a runner older than 2.4.1,
+// while this server runs on Kubernetes) is alive while it is being touched.
+func heartbeatAlive(hb runHeartbeat, modTime, now time.Time, kubernetes bool) bool {
+	if heartbeatForeign(hb, kubernetes) {
+		return now.Sub(modTime) < foreignHeartbeatStaleAfter
+	}
+	return processAlive(hb.PID) && processLooksLikeOrchestrator(hb.PID)
 }
 
 // processAlive reports whether pid refers to a live process; a permission
@@ -66,7 +101,10 @@ func processLooksLikeOrchestrator(pid int) bool {
 		}
 		return true // non-Linux compatibility fallback
 	}
-	if !strings.Contains(cmd, "ncc-orchestrator") {
+	// The program itself, not an argument: the API server's own command line
+	// names the orchestrator (--orchestrator-bin) and has --config-path.
+	fields := strings.Fields(cmd)
+	if len(fields) == 0 || !strings.Contains(filepath.Base(strings.ReplaceAll(fields[0], "\\", "/")), "ncc-orchestrator") {
 		return false
 	}
 	// Exclude the long-lived stack supervisor process. A stale heartbeat pid
@@ -86,6 +124,10 @@ func (s *apiServer) externalActiveRuns(managedPIDs map[int]bool) []map[string]in
 	matches, _ := filepath.Glob(filepath.Join(dir, ".ncc-run-active-*.json"))
 	var out []map[string]interface{}
 	for _, m := range matches {
+		info, err := os.Stat(m)
+		if err != nil {
+			continue
+		}
 		b, err := os.ReadFile(m)
 		if err != nil {
 			continue
@@ -94,15 +136,11 @@ func (s *apiServer) externalActiveRuns(managedPIDs map[int]bool) []map[string]in
 		if err := json.Unmarshal(b, &hb); err != nil || hb.PID <= 0 {
 			continue
 		}
-		if !processAlive(hb.PID) {
-			_ = os.Remove(m) // stale heartbeat from a crashed/finished run
+		if !heartbeatAlive(hb, info.ModTime(), time.Now(), s.capabilities.Kubernetes) {
+			_ = os.Remove(m) // a crashed run, or its pid reused by another process
 			continue
 		}
-		if !processLooksLikeOrchestrator(hb.PID) {
-			_ = os.Remove(m) // stale heartbeat for a pid reused by another process
-			continue
-		}
-		if managedPIDs[hb.PID] {
+		if managedPIDs[hb.PID] && !heartbeatForeign(hb, s.capabilities.Kubernetes) {
 			continue // already shown as a manager-owned run
 		}
 		started, _ := time.Parse(time.RFC3339, hb.StartedAt)
@@ -118,8 +156,12 @@ func (s *apiServer) externalActiveRuns(managedPIDs map[int]bool) []map[string]in
 		if !started.IsZero() {
 			stamp = started.UTC().Format("20060102T150405Z")
 		}
+		id := strings.TrimSpace(hb.RunID)
+		if id == "" {
+			id = source + "-" + stamp
+		}
 		entry := map[string]interface{}{
-			"id":           source + "-" + stamp,
+			"id":           id,
 			"status":       "running",
 			"source":       source,
 			"started_at":   hb.StartedAt,

@@ -161,7 +161,7 @@ var (
 func init() {
 	// Defaults
 	if Version == "" {
-		Version = "2.4.0"
+		Version = "2.4.1"
 	}
 	if BuildDate == "" {
 		BuildDate = "unknown"
