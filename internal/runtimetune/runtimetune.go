@@ -9,6 +9,7 @@ package runtimetune
 
 import (
 	"bufio"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -135,9 +136,8 @@ func readUintFile(path string) uint64 {
 }
 
 func uint64ToInt(n uint64) int {
-	maxInt := uint64(^uint(0) >> 1)
-	if n > maxInt {
-		return int(maxInt)
+	if n > math.MaxInt {
+		return math.MaxInt
 	}
 	return int(n)
 }

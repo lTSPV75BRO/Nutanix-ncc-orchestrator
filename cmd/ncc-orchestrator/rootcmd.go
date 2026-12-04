@@ -595,9 +595,11 @@ Run 'ncc-orchestrator --help' for a full list of options.
 					"started_at": runStart.UTC().Format(time.RFC3339),
 					"clusters":   cfg.Clusters,
 					"source":     hbSource,
+					"host":       heartbeatHost(),
 				}); err == nil {
 					_ = os.WriteFile(hbPath, hb, 0o644)
-					defer func() { _ = os.Remove(hbPath) }()
+					stopBeat := keepHeartbeatFresh(hbPath)
+					defer func() { stopBeat(); _ = os.Remove(hbPath) }()
 				}
 			}
 
