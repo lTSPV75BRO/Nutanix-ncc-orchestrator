@@ -1,6 +1,6 @@
 # NCC Orchestrator — v2.4.1
 
-**Status:** Unreleased.
+**Released:** 2026-12-04.
 
 ## Scheduler detection on Ubuntu
 
@@ -93,3 +93,18 @@ card with its severity, handling state, KB article, check, cluster and the
 start of the detail, instead of a table wider than the screen. The page
 scrolls as a whole, the bulk-action bar stays in reach, and a finding's
 details open full width. Desktop is unchanged.
+
+## Active Runs on Kubernetes
+
+A runner pod that was killed in the middle of a run could stay listed as a
+running scheduled run in Active Runs for ever. Its heartbeat named PID 1,
+which in the API pod is the API server itself. Heartbeats now name their host
+and are refreshed every 30 seconds; the API server drops one from another host
+after 3 minutes without a refresh.
+
+## Dependencies
+
+Go: go-oidc 3.22.0, golang-jwt 5.4.0, OpenTelemetry 1.48.0, MCP Go SDK 1.9.0,
+golang.org/x/net 0.63.0. Web UI: vite 8.4.1, monaco-editor 0.58.0 and other
+minor and patch updates. `govulncheck` and `npm audit` report no known
+vulnerabilities.

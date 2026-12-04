@@ -10,8 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-04
+
 ### Fixed
 
+- **Finished runner pods no longer show as running on Kubernetes.** A runner
+  pod killed mid-run left its heartbeat on the shared volume; it named PID 1,
+  which in the API pod is the API server, so Active Runs listed the run as
+  running for ever. Heartbeats now carry the host and are refreshed every 30
+  seconds, one from another host counts as gone after 3 minutes without a
+  refresh, and the process check looks at the program name only.
+- **Phone findings cards fit at 320 px.** The card's top row wraps instead of
+  pushing the KB link past the screen edge (WCAG 1.4.10 reflow test).
 - **Every runner log line has a `run_id`.** Scheduled runs (systemd timer,
   cron, Windows task) and runs started by hand had none, and lines logged
   before the log file was opened had no run context at all. The runner now
@@ -88,6 +98,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Dependencies.** go-oidc 3.22.0, golang-jwt 5.4.0, OpenTelemetry 1.48.0,
+  MCP Go SDK 1.9.0, golang.org/x/net 0.63.0; vite 8.4.1, monaco-editor 0.58.0
+  and the other frontend minor and patch updates; actions/setup-go 7.1.0 and
+  the CodeQL actions. `govulncheck` and `npm audit` report nothing.
 - **Version 2.4.1.** All programs, the web UI, the Helm chart, the Kubernetes
   manifests and the installers are stamped 2.4.1.
 - **Release binaries keep their symbol table.** Builds use `-w` instead of

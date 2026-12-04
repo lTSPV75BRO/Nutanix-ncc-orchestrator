@@ -176,7 +176,7 @@ kubectl -n $NS create secret generic ncc-orchestrator-credentials \
 
 # the storage class must support ReadWriteMany: ask the user which one to use
 helm install ncc-orchestrator ./helm/ncc-orchestrator -n $NS \
-  --set images.runner.tag=2.4.0 --set images.api.tag=2.4.0 --set images.ui.tag=2.4.0 \
+  --set images.runner.tag=2.4.1 --set images.api.tag=2.4.1 --set images.ui.tag=2.4.1 \
   --set persistence.storageClass=<storage-class>
 kubectl -n $NS rollout status deploy --timeout=300s
 kubectl -n $NS get pods,pvc
