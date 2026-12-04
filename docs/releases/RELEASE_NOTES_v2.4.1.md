@@ -2,6 +2,12 @@
 
 **Status:** Unreleased.
 
+## Self-heal update cache
+
+Self-heal no longer treats the normal `.ncc-update-check.json` release-check
+cache as a leftover temporary update file, so it is neither reported nor
+deleted during cleanup.
+
 ## Fake SAML test page
 
 The test-only fake SAML provider now shows its seeded users, group claims,

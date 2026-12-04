@@ -134,6 +134,12 @@ func findTempLeftovers(dirs map[string][]tempPattern, now time.Time) []tempLefto
 		}
 		for _, e := range ents {
 			name := e.Name()
+			// The API server's normal update-notice cache shares the update
+			// temporary-file prefix. It is persistent state, not a failed
+			// download or extraction, and must never be offered for deletion.
+			if name == ".ncc-update-check.json" {
+				continue
+			}
 			match := false
 			for _, p := range patterns {
 				if strings.HasPrefix(name, p.prefix) && (e.IsDir() || !p.dirOnly) {

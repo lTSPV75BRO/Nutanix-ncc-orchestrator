@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Self-heal preserves the update-check cache.** `.ncc-update-check.json` is
+  normal persistent state, not a stale update file, so temporary-file cleanup
+  no longer warns about or deletes it.
 - **Every runner log line has a `run_id`.** Scheduled runs (systemd timer,
   cron, Windows task) and runs started by hand had none, and lines logged
   before the log file was opened had no run context at all. The runner now

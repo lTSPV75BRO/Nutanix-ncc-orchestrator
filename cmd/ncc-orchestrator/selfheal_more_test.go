@@ -74,6 +74,24 @@ func TestFindTempLeftoversSkipsFreshAndUserFiles(t *testing.T) {
 	}
 }
 
+func TestFindTempLeftoversKeepsUpdateCheckCache(t *testing.T) {
+	dir := t.TempDir()
+	old := time.Now().Add(-7 * time.Hour)
+	for _, name := range []string{".ncc-update-check.json", ".ncc-update-stale"} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left := findTempLeftovers(map[string][]tempPattern{dir: installTempPatterns}, time.Now())
+	if len(left) != 1 || filepath.Base(left[0].path) != ".ncc-update-stale" {
+		t.Fatalf("leftovers = %+v, want only .ncc-update-stale", left)
+	}
+}
+
 func TestRuntimeTuningFindings(t *testing.T) {
 	if got := runtimeTuningFindings(map[string]string{}); len(got) != 0 {
 		t.Fatalf("defaults flagged: %v", got)
