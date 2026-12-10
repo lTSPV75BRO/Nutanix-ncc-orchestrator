@@ -20,7 +20,7 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
     "@monaco-editor/react": "^4.7.0",
-    "@tanstack/react-query": "^5.107.1",
+    "@tanstack/react-query": "^5.108.6",
     "antd": "^6.7.0",
     "gsap": "^3.15.1",
     "monaco-editor": "^0.58.0",
@@ -30,9 +30,9 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@guidepup/guidepup": "0.40.0",
+    "@guidepup/guidepup": "0.41.0",
     "@guidepup/playwright": "0.21.0",
-    "@guidepup/setup": "0.29.3",
+    "@guidepup/setup": "0.30.0",
     "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
